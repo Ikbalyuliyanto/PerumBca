@@ -32,6 +32,7 @@ async function noWaAnggota(a) {
 
 // ── Daftar jadwal ──
 r.get('/ronda', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => {
+  await ronda.sinkronNama();
   const [list, nAnggota, menunggu] = await Promise.all([
     prisma.rondaJadwal.findMany({ orderBy: { mulai: 'desc' }, include: { _count: { select: { shift: true, regu: true } } } }),
     prisma.rondaAnggota.count({ where: { aktif: true } }),
@@ -42,18 +43,28 @@ r.get('/ronda', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => 
 
 // ── Anggota ronda ──
 r.get('/ronda/anggota', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => {
+  await ronda.sinkronNama();
   const [list, rumah] = await Promise.all([
     prisma.rondaAnggota.findMany({ orderBy: [{ aktif: 'desc' }, { nama: 'asc' }], include: { rumah: true } }),
-    prisma.rumah.findMany({ where: { aktif: true }, select: { id: true, kode: true }, orderBy: [{ blokId: 'asc' }, { nomor: 'asc' }] }),
+    prisma.rumah.findMany({ where: { aktif: true }, select: { id: true, kode: true, penghunian: { where: { selesai: null }, take: 1, select: { nama: true } } }, orderBy: [{ blokId: 'asc' }, { nomor: 'asc' }] }),
   ]);
-  res.render('admin/ronda-anggota', { title: 'Anggota Ronda', list: list.map((a) => ({ ...a, url: rlink.urlFor(a) })), rumah });
+  res.render('admin/ronda-anggota', { title: 'Anggota Ronda', list: list.map((a) => ({ ...a, url: rlink.urlFor(a) })), rumah: rumah.map((x) => ({ id: x.id, kode: x.kode, nama: x.penghunian[0]?.nama || null })) });
 });
 
-const anggotaSchema = z.object({ nama: z.string().trim().min(1).max(100), rumahId: z.string().optional(), noWa: z.string().max(20).optional(), penasihat: z.string().optional(), aktif: z.string().optional() });
-const dataAnggota = (b) => ({ nama: b.nama, rumahId: id(b.rumahId) || null, noWa: normWa(b.noWa || '') || null, penasihat: b.penasihat === '1' });
+const anggotaSchema = z.object({ nama: z.string().trim().max(100).optional(), rumahId: z.string().optional(), noWa: z.string().max(20).optional(), penasihat: z.string().optional(), aktif: z.string().optional() });
+async function dataAnggota(b) {
+  const rumahId = id(b.rumahId) || null;
+  let nama = b.nama || '';
+  if (rumahId) {
+    const ph = await prisma.penghunian.findFirst({ where: { rumahId, selesai: null }, orderBy: { mulai: 'desc' } });
+    if (ph) nama = ph.nama;
+  }
+  if (!nama) throw new AppError('Pilih rumah yang ada penghuninya, atau isi nama.');
+  return { nama, rumahId, noWa: normWa(b.noWa || '') || null, penasihat: b.penasihat === '1' };
+}
 
 r.post('/ronda/anggota', requirePerm('ronda.kelola'), async (req, res) => {
-  const a = await prisma.rondaAnggota.create({ data: dataAnggota(anggotaSchema.parse(req.body)) });
+  const a = await prisma.rondaAnggota.create({ data: await dataAnggota(anggotaSchema.parse(req.body)) });
   await audit(req, 'RONDA_ANGGOTA_BARU', 'RondaAnggota', a.id, { nama: a.nama });
   req.flash('success', `${a.nama} ditambahkan.`);
   res.redirect('/admin/ronda/anggota');
@@ -61,7 +72,7 @@ r.post('/ronda/anggota', requirePerm('ronda.kelola'), async (req, res) => {
 
 r.post('/ronda/anggota/:id', requirePerm('ronda.kelola'), async (req, res) => {
   const b = anggotaSchema.parse(req.body);
-  const a = await prisma.rondaAnggota.update({ where: { id: id(req.params.id) }, data: { ...dataAnggota(b), aktif: b.aktif === '1' } });
+  const a = await prisma.rondaAnggota.update({ where: { id: id(req.params.id) }, data: { ...(await dataAnggota(b)), aktif: b.aktif === '1' } });
   await audit(req, 'RONDA_ANGGOTA_UBAH', 'RondaAnggota', a.id, { ...b });
   req.flash('success', `${a.nama} disimpan.`);
   res.redirect('/admin/ronda/anggota');
@@ -76,6 +87,7 @@ r.post('/ronda/anggota/:id/cabut-link', requirePerm('ronda.kelola'), async (req,
 
 // ── Buat jadwal acak ──
 r.get('/ronda/baru', requirePerm('ronda.kelola'), async (req, res) => {
+  await ronda.sinkronNama();
   const anggota = await prisma.rondaAnggota.findMany({ where: { aktif: true }, orderBy: [{ penasihat: 'asc' }, { nama: 'asc' }], include: { rumah: true } });
   const last = await prisma.rondaJadwal.findFirst({ orderBy: { selesai: 'desc' } });
   let mulai = '';

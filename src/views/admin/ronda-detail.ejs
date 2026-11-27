@@ -2,7 +2,7 @@
 <% const draft = j.status === 'DRAFT';
    const peranLabel = { KETUA: 'Ketua Regu', ANGGOTA: 'Anggota', PENASIHAT: 'Penasihat' };
    const stTukar = { MENUNGGU: ['warning', 'Menunggu'], DITERIMA: ['success', 'Ditukar'], DITOLAK: ['secondary', 'Ditolak'], BATAL: ['secondary', 'Batal'] }; %>
-<%- include('../partials/page-header', { heading: j.nama + ' ' + (draft ? u.badge('warning', 'Draft', 'ti-pencil') : u.badge('success', 'Tersimpan', 'ti-lock')), sub: u.tanggal(j.mulai) + ' – ' + u.tanggal(j.selesai) + ' · tiap ' + HARI[j.hari] + ' · ' + j.regu.length + ' regu · ' + j.shift.length + ' malam', back: '/admin/ronda' }) %>
+<%- include('../partials/page-header', { heading: j.nama + ' ' + (draft ? u.badge('warning', 'Draft', 'ti-pencil') : u.badge('success', 'Tersimpan', 'ti-lock')), sub: u.tanggal(j.mulai) + ' – ' + u.tanggal(j.selesai) + ' · tiap ' + HARI[j.hari] + ' · ' + j.regu.length + ' regu · ' + j.regu.reduce((n, rg) => n + rg.anggota.length, 0) + ' orang · ' + j.shift.length + ' malam', back: '/admin/ronda' }) %>
   <div class="d-flex flex-wrap gap-2">
     <% if (draft && bisaUbah) { %>
       <form method="post" action="/admin/ronda/<%= j.id %>/acak" data-confirm="Acak ulang? Susunan sekarang akan diganti."><%- include('../partials/csrf') %><button class="btn btn-white"><i class="ti ti-dice-5 me-1"></i>Acak ulang</button></form>
@@ -25,6 +25,7 @@
   // anggotaId → { peran, regu } untuk label di card & pop-up
   const info = {};
   j.regu.forEach(rg => rg.anggota.forEach(x => { info[x.anggotaId] = { peran: x.peran, regu: rg.nomor, reguId: rg.id }; }));
+  const penasihatCount = (s) => { const rg = j.regu.find(x => x.id === s.reguId); return rg ? rg.anggota.filter(x => x.peran === 'PENASIHAT').length : 0; };
   const rumahKode = (a) => a.rumah ? a.rumah.kode : null;
   const badgePeran = { KETUA: ['primary', 'Ketua'], ANGGOTA: ['secondary', 'Anggota'], PENASIHAT: ['info', 'Penasihat'] };
 %>
@@ -40,7 +41,7 @@
       <div class="card-header border-bottom-0 d-flex justify-content-between align-items-start">
         <div><div class="fw-bold"><%= s.tanggal.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %></div>
           <div class="small text-secondary">Ketua: <%= ketua ? ketua.anggota.nama : '—' %></div></div>
-        <span class="badge bg-primary-subtle text-primary-emphasis">Regu <%= s.regu.nomor %></span>
+        <div class="text-end"><span class="badge bg-primary-subtle text-primary-emphasis">Regu <%= s.regu.nomor %></span><div class="small text-secondary mt-1"><i class="ti ti-users"></i> <%= s.tugas.length %> orang</div></div>
       </div>
       <div class="card-body pt-0">
         <div class="d-flex flex-wrap gap-1">
@@ -51,7 +52,7 @@
         </div>
       </div>
       <div class="card-footer bg-transparent border-top-0 pt-0 d-flex justify-content-between align-items-center no-print">
-        <span class="small text-secondary"><%= s.tugas.length %> orang</span>
+        <span class="small text-secondary"><%= penasihatCount(s) ? '+ ' + penasihatCount(s) + ' penasihat' : '' %></span>
         <button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#m-malam-<%= s.id %>">Detail</button>
       </div>
     </div>
@@ -79,7 +80,7 @@
 
 <% j.shift.forEach(s => { const rg = j.regu.find(x => x.id === s.reguId); const penasihat = rg ? rg.anggota.filter(x => x.peran === 'PENASIHAT') : []; %>
 <div class="modal fade" id="m-malam-<%= s.id %>" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
-  <div class="modal-header"><div><h5 class="modal-title mb-0"><%= s.tanggal.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %></h5><div class="small text-secondary">Regu <%= s.regu.nomor %></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-header"><div><h5 class="modal-title mb-0"><%= s.tanggal.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %></h5><div class="small text-secondary">Regu <%= s.regu.nomor %> · <%= s.tugas.length %> orang piket<%= penasihatCount(s) ? ' + ' + penasihatCount(s) + ' penasihat' : '' %></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
   <div class="modal-body p-0">
     <ul class="list-group list-group-flush">
       <% const urut = [...s.tugas].sort((x, y) => ({ KETUA: 0, ANGGOTA: 1 }[(info[x.anggotaId] || {}).peran] ?? 2) - ({ KETUA: 0, ANGGOTA: 1 }[(info[y.anggotaId] || {}).peran] ?? 2));

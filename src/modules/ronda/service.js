@@ -137,8 +137,20 @@ async function keluarkan(jadwalId, anggotaId) {
   });
 }
 
+/**
+ * Nama anggota ronda yang terhubung ke rumah selalu mengikuti penghuni aktif di Data Warga
+ * (cukup edit nama di Data Warga). Dijalankan sebelum data ronda ditampilkan.
+ */
+async function sinkronNama(db = prisma) {
+  await db.$executeRaw`
+    UPDATE "RondaAnggota" a SET nama = p.nama
+    FROM (SELECT DISTINCT ON ("rumahId") "rumahId", nama FROM "Penghunian" WHERE selesai IS NULL ORDER BY "rumahId", mulai DESC, id DESC) p
+    WHERE p."rumahId" = a."rumahId" AND a.nama IS DISTINCT FROM p.nama`;
+}
+
 /** Data lengkap jadwal untuk tampilan. */
 async function detail(jadwalId) {
+  await sinkronNama();
   const j = await prisma.rondaJadwal.findUnique({
     where: { id: jadwalId },
     include: {
@@ -221,6 +233,7 @@ async function batalTukar(tukarId, anggota) {
 
 /** Data halaman pribadi anggota. */
 async function halamanAnggota(anggota) {
+  await sinkronNama();
   const today = hariIni();
   const tugas = await prisma.rondaTugas.findMany({
     where: { anggotaId: anggota.id, shift: { jadwal: { status: 'TERKUNCI' } } },
@@ -248,4 +261,4 @@ async function halamanAnggota(anggota) {
   return { mendatang, lewat: tugas.filter((t) => t.shift.tanggal < today).slice(-3), shiftLain: shiftLain.filter((s) => !myShiftIds.has(s.id)), masuk, keluar, nama };
 }
 
-module.exports = { HARI, iso, tgl, hariIni, daftarTanggal, acakRegu, buatAcak, buatTetap, acakUlang, bolehUbah, aturAnggota, keluarkan, detail, mintaTukar, terimaTukar, tolakTukar, batalTukar, halamanAnggota };
+module.exports = { sinkronNama, HARI, iso, tgl, hariIni, daftarTanggal, acakRegu, buatAcak, buatTetap, acakUlang, bolehUbah, aturAnggota, keluarkan, detail, mintaTukar, terimaTukar, tolakTukar, batalTukar, halamanAnggota };
