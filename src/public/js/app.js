@@ -132,34 +132,62 @@
   document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) { new bootstrap.Popover(el); });
 })();
 
-// Pop-up detail status iuran per rumah (halaman Bayar)
+// Pop-up detail iuran per rumah (halaman Bayar): centang lalu bayar semua / sebagian.
 (function () {
-  var modalEl = document.getElementById('detail-modal');
+  var modalEl = document.getElementById("detail-modal");
   if (!modalEl || !window.bootstrap) return;
   var modal = new bootstrap.Modal(modalEl);
-  var TXT = { LUNAS: ['✓', 'Sudah dibayar', 'text-success'], SEBAGIAN: ['⚠', 'Sebagian', 'text-warning'], BELUM: ['✗', 'Belum dibayar', 'text-danger'], BEBAS: ['–', 'Tidak wajib', 'text-muted'] };
-  document.querySelectorAll('[data-detail]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var d = JSON.parse(b.getAttribute('data-detail'));
-      document.getElementById('dm-title').textContent = 'Rumah ' + d.kode;
-      document.getElementById('dm-sub').textContent = d.nama || '';
-      document.getElementById('dm-sisa').textContent = d.sisa;
-      var ul = document.getElementById('dm-list');
-      ul.innerHTML = '';
-      d.items.forEach(function (it) {
-        var t = TXT[it.st] || TXT.BELUM;
-        var li = document.createElement('li');
-        li.className = 'list-group-item d-flex justify-content-between align-items-center';
-        var left = document.createElement('div');
-        left.innerHTML = '<div class="fw-semibold"></div><div class="small text-muted"></div>';
-        left.children[0].textContent = it.nama;
-        left.children[1].textContent = it.nominal;
-        var right = document.createElement('span');
-        right.className = 'fw-semibold small ' + t[2];
-        right.textContent = t[0] + ' ' + t[1];
-        li.appendChild(left); li.appendChild(right); ul.appendChild(li);
+  var form = document.getElementById("dm-form");
+  var bisa = form.getAttribute("data-bisa") === "1";
+  var periode = form.getAttribute("data-periode");
+  var all = document.getElementById("dm-all");
+  var BADGE = { LUNAS: ["success", "Lunas"], SEBAGIAN: ["warning", "Sebagian"], BELUM: ["danger", "Belum"], BEBAS: ["secondary", "Tidak wajib"] };
+  var rp = function (n) { return "Rp" + Number(n || 0).toLocaleString("id-ID"); };
+  function boxes() { return form.querySelectorAll("input[name=p]"); }
+  function hitung() {
+    var t = 0, n = 0, on = 0;
+    boxes().forEach(function (c) { n++; if (c.checked) { on++; t += Number(c.getAttribute("data-nominal")); } });
+    document.getElementById("dm-total").textContent = rp(t);
+    document.getElementById("dm-submit").disabled = on === 0;
+    all.checked = n > 0 && on === n; all.indeterminate = on > 0 && on < n;
+  }
+  all.addEventListener("change", function () { boxes().forEach(function (c) { c.checked = all.checked; }); hitung(); });
+  form.addEventListener("change", function (e) { if (e.target.name === "p") hitung(); });
+  document.querySelectorAll("[data-detail]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var d = JSON.parse(b.getAttribute("data-detail"));
+      form.action = b.getAttribute("data-action");
+      document.getElementById("dm-title").textContent = "Rumah " + d.kode;
+      document.getElementById("dm-sub").textContent = d.nama || "";
+      var ul = document.getElementById("dm-list"); ul.innerHTML = "";
+      var bayarable = 0;
+      d.items.forEach(function (it, i) {
+        var st = BADGE[it.st] || BADGE.BELUM;
+        var kurang = it.st === "BELUM" || it.st === "SEBAGIAN";
+        var li = document.createElement("li");
+        li.className = "list-group-item d-flex justify-content-between align-items-center gap-3 px-4";
+        var lab = document.createElement("label");
+        lab.className = "d-flex align-items-center gap-3 mb-0 flex-grow-1" + (kurang && bisa ? "" : " opacity-75");
+        if (kurang && bisa) {
+          var c = document.createElement("input");
+          c.type = "checkbox"; c.className = "form-check-input m-0"; c.name = "p"; c.checked = true;
+          c.value = periode + "|" + it.kode; c.setAttribute("data-nominal", it.nominal);
+          lab.appendChild(c); bayarable++;
+        } else {
+          var sp = document.createElement("span"); sp.style.width = "1em"; lab.appendChild(sp);
+        }
+        var txt = document.createElement("div");
+        txt.innerHTML = "<div class=\"fw-semibold\"></div><div class=\"small text-secondary\"></div>";
+        txt.children[0].textContent = it.nama;
+        txt.children[1].textContent = it.st === "BEBAS" ? "—" : it.st === "LUNAS" ? "sudah dibayar" : (it.st === "SEBAGIAN" ? "sisa " : "") + rp(it.nominal);
+        lab.appendChild(txt);
+        var badge = document.createElement("span");
+        badge.className = "badge text-" + st[0] + "-emphasis bg-" + st[0] + "-subtle";
+        badge.textContent = st[1];
+        li.appendChild(lab); li.appendChild(badge); ul.appendChild(li);
       });
-      document.getElementById('dm-pilih').href = b.getAttribute('data-pilih');
+      document.getElementById("dm-foot").classList.toggle("d-none", !bayarable);
+      if (bayarable) hitung();
       modal.show();
     });
   });

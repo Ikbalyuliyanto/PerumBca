@@ -54,14 +54,16 @@ async function ringkasanBulan(periode) {
     const status = statusOf.get(r.id);
     const wajib = iuran.komponenWajib(status, jenis);
     const t = r.tagihan[0];
-    const per = {};
+    const per = {}, sisaPer = {};
     for (const j of jenis) {
       const it = t?.items.find((i) => i.kodeKomponen === j.kode);
-      if (it) per[j.kode] = it.terbayar >= it.nominal ? 'LUNAS' : it.terbayar > 0 ? 'SEBAGIAN' : 'BELUM';
-      else per[j.kode] = wajib.some((w) => w.kode === j.kode) ? 'BELUM' : 'BEBAS';
+      const w = wajib.find((x) => x.kode === j.kode);
+      if (it) { per[j.kode] = it.terbayar >= it.nominal ? 'LUNAS' : it.terbayar > 0 ? 'SEBAGIAN' : 'BELUM'; sisaPer[j.kode] = Math.max(0, it.nominal - it.terbayar); }
+      else if (w) { per[j.kode] = 'BELUM'; sisaPer[j.kode] = w.nominal; }
+      else { per[j.kode] = 'BEBAS'; sisaPer[j.kode] = 0; }
     }
     const sisa = t ? t.total - t.terbayar : wajib.reduce((s, w) => s + w.nominal, 0);
-    out.push({ id: r.id, kode: r.kode, nama: r.penghunian[0]?.nama || '', kondisi: status.kondisi, per, sisa, bebas: wajib.length === 0 && !t });
+    out.push({ id: r.id, kode: r.kode, nama: r.penghunian[0]?.nama || '', kondisi: status.kondisi, per, sisaPer, sisa, bebas: wajib.length === 0 && !t });
   }
   return { jenis, rumah: out };
 }

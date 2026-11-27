@@ -4,7 +4,7 @@
   const half = Math.ceil(list.length / 2);
   const parts = list.length > 8 ? [list.slice(0, half), list.slice(half)] : [list];
 %>
-<%- include('../partials/page-header', { heading: 'Bayar Iuran', sub: '<b>Bayar</b> = lunas semua iuran bulan ini. <b>Detail</b> untuk melihat atau membayar sebagian.' }) %>
+<%- include('../partials/page-header', { heading: 'Bayar Iuran', sub: '<b>Bayar</b> = lunas semua iuran bulan ini. <b>Detail</b> = lihat rincian, centang iuran yang mau dibayar.' }) %>
   <div class="period-nav"><a href="?periode=<%= prev %>" aria-label="Bulan sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= u.periodeLabel(periode) %></span><a href="?periode=<%= next %>" aria-label="Bulan berikutnya"><i class="ti ti-chevron-right"></i></a></div>
 </div>
 
@@ -39,14 +39,14 @@
             <thead><tr><th style="width:2.5rem"></th><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
             <tbody>
             <% rows.forEach(r => { const st = statusOf(r); const bisa = (st === 'BELUM' || st === 'SEBAGIAN') && can('pembayaran.input');
-                 const detail = { kode: r.kode, nama: r.nama, sisa: u.rupiah(r.sisa), items: jenis.map(j => ({ nama: j.nama, nominal: u.rupiah(j.nominal), st: r.per[j.kode] })) }; %>
+                 const detail = { kode: r.kode, nama: r.nama, sisa: u.rupiah(r.sisa), items: jenis.map(j => ({ kode: j.kode, nama: j.nama, nominal: r.sisaPer[j.kode] || j.nominal, st: r.per[j.kode] })) }; %>
               <tr class="<%= st === 'BEBAS' ? 'opacity-50' : '' %>">
                 <td><% if (bisa) { %><input type="checkbox" class="form-check-input" name="rumah" value="<%= r.id %>" aria-label="Pilih <%= r.kode %>"><% } %></td>
                 <td class="fw-bold"><%= r.kode %></td>
                 <td class="text-truncate" style="max-width:10rem"><%= r.nama || '—' %></td>
                 <td><%- u.badgeIuran(st) %></td>
                 <td class="text-end">
-                  <button type="button" class="btn btn-white btn-sm" data-detail="<%= JSON.stringify(detail) %>" data-pilih="/admin/bayar/<%= r.id %>">Detail</button>
+                  <button type="button" class="btn btn-white btn-sm" data-detail="<%= JSON.stringify(detail) %>" data-action="/admin/bayar/<%= r.id %>">Detail</button>
                   <% if (bisa) { %><button class="btn btn-primary btn-sm" form="one-<%= r.id %>">Bayar</button><% } %>
                 </td>
               </tr>
@@ -69,10 +69,18 @@
 <% list.forEach(r => { if (!r.bebas && r.sisa > 0) { %><form id="one-<%= r.id %>" method="post" action="/admin/bayar/semua" class="d-none" data-confirm="Bayar semua iuran <%= r.kode %> <%= u.periodeLabel(periode) %> (<%= u.rupiah(r.sisa) %>)?"><%- include('../partials/csrf') %><input type="hidden" name="periode" value="<%= periode %>"><input type="hidden" name="rumah" value="<%= r.id %>"></form><% } }) %>
 
 <div class="modal fade" id="detail-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" id="dm-form" data-periode="<%= periode %>" data-bisa="<%= can('pembayaran.input') ? 1 : 0 %>">
+    <%- include('../partials/csrf') %>
+    <input type="hidden" name="kembali" value="daftar">
     <div class="modal-header"><div><h5 class="modal-title mb-0" id="dm-title"></h5><div class="small text-secondary" id="dm-sub"></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
-    <div class="modal-body p-0"><ul class="list-group list-group-flush" id="dm-list"></ul></div>
-    <div class="modal-footer justify-content-between"><div><div class="small text-secondary">Sisa <%= u.periodeLabel(periode) %></div><div class="fw-bold" id="dm-sisa"></div></div><a class="btn btn-primary btn-sm" id="dm-pilih" href="#">Bayar sebagian</a></div>
-  </div></div>
+    <div class="modal-body p-0">
+      <div class="px-4 py-2 small text-secondary border-bottom"><%= u.periodeLabel(periode) %> · centang iuran yang dibayar</div>
+      <ul class="list-group list-group-flush" id="dm-list"></ul>
+    </div>
+    <div class="modal-footer d-block" id="dm-foot">
+      <div class="d-flex justify-content-between align-items-center mb-3"><div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="dm-all" checked><label class="form-check-label" for="dm-all">Pilih semua</label></div><input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0, 10) %>" style="width:auto" aria-label="Tanggal bayar"></div>
+      <button class="btn btn-primary w-100" id="dm-submit"><i class="ti ti-cash me-1"></i>Bayar <span id="dm-total"></span></button>
+    </div>
+  </form></div>
 </div>
 <%- include('../partials/foot') %>

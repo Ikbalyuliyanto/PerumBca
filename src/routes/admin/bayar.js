@@ -86,6 +86,7 @@ r.post('/bayar/:id', requirePerm('pembayaran.input'), async (req, res) => {
   await audit(req, 'BAYAR_PILIHAN', 'Pembayaran', out.pembayaran.id, { picks });
   await wa.antreKonfirmasi(out.pembayaran.id);
   req.flash('success', `Tersimpan ${out.pembayaran.nomor}: ${rupiah(out.pembayaran.nominal)}.`);
+  if (req.body.kembali === 'daftar') return res.redirect(`/admin/bayar?periode=${picks[0]?.periode || ''}`);
   res.redirect(`/admin/bayar/${rumahId}?tahun=${req.body.tahun || ''}`);
 });
 
