@@ -56,11 +56,12 @@ r.get('/bayar/:id', requirePerm('pembayaran.input', 'tagihan.lihat'), async (req
     prisma.riwayatImpor.findMany({ where: { rumahId: rumah.id, periode: { in: bulan }, terbayar: true } }),
     iuran.kebijakanBerlaku(periodeNow()),
   ]);
+  const hist = await iuran.riwayatRumah(rumah.id);
   const jenis = jenisAll ? jenisAll.komponen : [];
   const grid = [];
   for (const p of bulan) {
-    const keb = await iuran.kebijakanBerlaku(p);
-    const status = await iuran.statusBerlaku(rumah.id, p);
+    const keb = hist.kebijakan(p);
+    const status = hist.status(p);
     const wajib = keb ? iuran.komponenWajib(status, keb.komponen) : [];
     const t = tagihan.find((x) => x.periode === p);
     const sel = {};

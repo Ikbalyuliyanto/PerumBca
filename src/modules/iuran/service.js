@@ -21,6 +21,27 @@ async function statusBerlaku(rumahId, periode, db = prisma) {
   return s || { kondisi: 'AKTIF', komponenWajib: [], berlakuMulai: null, implisit: true };
 }
 
+/** Status semua rumah pada periode sekaligus: Map rumahId → status (tanpa catatan → AKTIF implisit). */
+async function statusBerlakuSemua(periode, db = prisma) {
+  const rows = await db.statusRumah.findMany({ where: { berlakuMulai: { lte: periode } }, orderBy: { berlakuMulai: "desc" } });
+  const map = new Map();
+  for (const r of rows) if (!map.has(r.rumahId)) map.set(r.rumahId, r);
+  const get = (id) => map.get(id) || { kondisi: "AKTIF", komponenWajib: [], berlakuMulai: null, implisit: true };
+  return { get };
+}
+
+/** Pemilih kebijakan & status per periode untuk satu rumah dari 2 query saja. */
+async function riwayatRumah(rumahId, db = prisma) {
+  const [kebs, stats] = await Promise.all([
+    db.kebijakan.findMany({ orderBy: { berlakuMulai: "desc" }, include: { komponen: { where: { aktif: true }, orderBy: { urutan: "asc" }, include: { dana: true } } } }),
+    db.statusRumah.findMany({ where: { rumahId }, orderBy: { berlakuMulai: "desc" } }),
+  ]);
+  return {
+    kebijakan: (p) => kebs.find((k) => k.berlakuMulai <= p) || null,
+    status: (p) => stats.find((x) => x.berlakuMulai <= p) || { kondisi: "AKTIF", komponenWajib: [], berlakuMulai: null, implisit: true },
+  };
+}
+
 /** Komponen yang wajib dibayar rumah berdasarkan status & kebijakan. */
 function komponenWajib(status, komponen) {
   if (status.kondisi === 'AKTIF') return komponen;
@@ -104,4 +125,4 @@ async function tunggakanSemua() {
   return new Map(rows.map((r) => [r.rumahId, { sisa: r.sisa, bulan: r.bulan }]));
 }
 
-module.exports = { kebijakanBerlaku, statusBerlaku, komponenWajib, generateTagihan, buatTagihanKomponen, tunggakanRumah, tunggakanSemua };
+module.exports = { kebijakanBerlaku, statusBerlaku, statusBerlakuSemua, riwayatRumah, komponenWajib, generateTagihan, buatTagihanKomponen, tunggakanRumah, tunggakanSemua };

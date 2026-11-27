@@ -47,10 +47,11 @@ async function ringkasanBulan(periode) {
     where: { aktif: true },
     include: { blok: true, penghunian: { where: { selesai: null }, take: 1, orderBy: { mulai: 'desc' } }, tagihan: { where: { periode }, include: { items: true } } },
   });
+  const statusOf = await iuran.statusBerlakuSemua(periode);
   rumah.sort((a, b) => a.blok.kode.localeCompare(b.blok.kode) || a.nomor.localeCompare(b.nomor, 'id', { numeric: true }));
   const out = [];
   for (const r of rumah) {
-    const status = await iuran.statusBerlaku(r.id, periode);
+    const status = statusOf.get(r.id);
     const wajib = iuran.komponenWajib(status, jenis);
     const t = r.tagihan[0];
     const per = {};
