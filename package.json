@@ -16,10 +16,12 @@
     "test": "node --test --test-concurrency=1 tests/keuangan.test.js tests/integrasi.test.js tests/http.test.js tests/bayar.test.js"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.0",
     "@prisma/client": "6.19.3",
     "argon2": "0.44.0",
     "bootstrap": "5.3.8",
     "bootstrap-icons": "1.13.1",
+    "compression": "^1.8.2",
     "connect-pg-simple": "10.0.0",
     "dotenv": "17.2.3",
     "ejs": "3.1.10",

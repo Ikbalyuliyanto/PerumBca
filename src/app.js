@@ -4,6 +4,7 @@ const express = require('express');
 const session = require('express-session');
 const PgStore = require('connect-pg-simple')(session);
 const helmet = require('helmet');
+const compression = require('compression');
 const config = require('./config');
 const util = require('./lib/util');
 const { loadUser } = require('./middleware/auth');
@@ -29,6 +30,7 @@ function createApp() {
   app.disable('x-powered-by');
 
   const midtrans = config.MIDTRANS_PRODUCTION ? ['https://app.midtrans.com', 'https://api.midtrans.com'] : ['https://app.sandbox.midtrans.com', 'https://api.sandbox.midtrans.com'];
+  app.use(compression());
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
@@ -37,8 +39,8 @@ function createApp() {
         frameSrc: ["'self'", ...midtrans, 'https://*.midtrans.com', 'https://*.veritrans.co.id', 'https://*.gopay.co.id'],
         connectSrc: ["'self'", ...midtrans, 'https://*.midtrans.com'],
         imgSrc: ["'self'", 'data:', 'https://*.midtrans.com'],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'", 'data:'],
         formAction: ["'self'"],
         upgradeInsecureRequests: config.COOKIE_SECURE ? [] : null,
       },
@@ -49,7 +51,6 @@ function createApp() {
   app.get('/healthz', (req, res) => res.json({ ok: true }));
   app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
   app.use('/vendor/bootstrap', express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap', 'dist'), { maxAge: '30d' }));
-  app.use('/vendor/icons', express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap-icons', 'font'), { maxAge: '30d' }));
 
   // Webhook Midtrans: sebelum session/CSRF.
   app.use('/webhook', express.json({ limit: '100kb' }), require('./routes/webhook'));

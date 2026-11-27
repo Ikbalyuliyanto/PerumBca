@@ -1,3 +1,5 @@
+@font-face{font-family:"Public Sans";font-style:normal;font-display:swap;font-weight:100 900;src:url(/static/fonts/public-sans.woff2) format("woff2")}
+@view-transition{navigation:auto}
 /* Tambahan kecil di atas Dasher. Hanya memakai variabel tema (--ds-*) agar aman di mode terang & gelap. */
 .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .min-w-0 { min-width: 0; }

@@ -19,7 +19,7 @@
   <div class="card card-lg p-5 mb-6">
     <h2 class="h6">Cara bayar</h2>
     <% if (midtransOn) { %>
-      <button id="pay-midtrans" class="btn btn-primary mb-3" data-url="/r/<%= token %>/midtrans" data-csrf="<%= csrfToken %>"><i class="bi bi-credit-card"></i> Bayar online <%= u.rupiah(tg.total) %> (QRIS / VA / e-wallet)</button>
+      <button id="pay-midtrans" class="btn btn-primary mb-3" data-url="/r/<%= token %>/midtrans" data-csrf="<%= csrfToken %>"><i class="ti ti-credit-card"></i> Bayar online <%= u.rupiah(tg.total) %> (QRIS / VA / e-wallet)</button>
     <% } %>
     <div class="mb-2"><b>Transfer bank</b><div class="small" style="white-space:pre-line"><%= s.rekening_info %></div></div>
     <form method="post" action="/r/<%= token %>/transfer" enctype="multipart/form-data" class="row g-2">
