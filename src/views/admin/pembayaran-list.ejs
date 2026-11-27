@@ -1,19 +1,28 @@
 <%- include('../partials/head') %>
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <h1 class="h4 m-0">Pembayaran</h1>
-  <% if (can('pembayaran.input')) { %><a href="/admin/pembayaran/baru" class="btn btn-sm btn-brand"><i class="bi bi-plus"></i> Pembayaran tunai</a><% } %>
+<%- include('../partials/page-header', { heading: 'Riwayat Bayar', sub: 'Semua pembayaran tunai, transfer, dan online.' }) %>
+  <% if (can('pembayaran.input')) { %><a href="/admin/bayar" class="btn btn-primary"><i class="ti ti-cash me-1"></i>Bayar Iuran</a><% } %>
 </div>
-<form class="d-flex flex-wrap gap-2 mb-3" method="get">
-  <select name="status" class="form-select form-select-sm" style="width:auto"><option value="">Semua status</option><% ['MENUNGGU','DIPOSTING','DITOLAK','DIBATALKAN'].forEach(s => { %><option <%= query.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select>
-  <select name="metode" class="form-select form-select-sm" style="width:auto"><option value="">Semua metode</option><% ['TUNAI','TRANSFER','MIDTRANS'].forEach(s => { %><option <%= query.metode === s ? 'selected' : '' %>><%= s %></option><% }) %></select>
-  <button class="btn btn-sm btn-outline-secondary">Filter</button>
-</form>
-<div class="card"><div class="table-responsive"><table class="table table-sm table-hover m-0">
-  <thead><tr><th>Nomor</th><th>Tanggal</th><th>Rumah</th><th>Metode</th><th class="text-end">Nominal</th><th>Status</th></tr></thead><tbody>
-  <% list.forEach(p => { %>
-    <tr><td><a href="/admin/pembayaran/<%= p.id %>"><%= p.nomor %></a></td><td class="small"><%= u.tanggal(p.tanggal) %></td><td><%= p.rumah.kode %></td><td><%= p.metode %></td><td class="text-end money"><%= u.rupiah(p.nominal) %></td>
-      <td><span class="badge text-bg-<%= {DIPOSTING:'success',MENUNGGU:'warning',DITOLAK:'secondary',DIBATALKAN:'dark'}[p.status] %>"><%= p.status %></span><% if (p.catatan && p.catatan.includes('PERLU ALOKASI MANUAL')) { %> <span class="badge text-bg-danger">alokasi manual</span><% } %></td></tr>
-  <% }) %>
-  <% if (!list.length) { %><tr><td colspan="6" class="text-muted">Belum ada.</td></tr><% } %>
-</tbody></table></div></div>
+<div class="card card-lg">
+  <div class="card-header border-bottom-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <ul class="nav nav-pills gap-1">
+      <% [['', 'Semua'], ['MENUNGGU', 'Menunggu verifikasi'], ['DIPOSTING', 'Diterima'], ['DITOLAK', 'Ditolak'], ['DIBATALKAN', 'Dibatalkan']].forEach(([k, l]) => { %><li class="nav-item"><a class="nav-link py-1 px-3 <%= (query.status || '') === k ? 'active' : '' %>" href="?status=<%= k %><%= query.metode ? '&metode=' + query.metode : '' %>"><%= l %></a></li><% }) %>
+    </ul>
+    <form method="get" class="d-flex gap-2"><% if (query.status) { %><input type="hidden" name="status" value="<%= query.status %>"><% } %>
+      <select name="metode" class="form-select form-select-sm" style="width:auto"><option value="">Semua cara</option><% Object.entries(u.METODE).forEach(([k, l]) => { %><option value="<%= k %>" <%= query.metode === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
+      <button class="btn btn-white btn-sm">Tampilkan</button></form>
+  </div>
+  <div class="table-responsive">
+    <table class="table text-nowrap mb-0 table-centered table-hover">
+      <thead><tr><th>Nomor</th><th>Tanggal</th><th>Rumah</th><th>Cara</th><th class="text-end">Nominal</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <% list.forEach(p => { %>
+        <tr><td><%= p.nomor %></td><td><%= u.tanggal(p.tanggal) %></td><td class="fw-bold"><%= p.rumah.kode %></td><td><%= u.METODE[p.metode] %></td><td class="text-end money fw-semibold"><%= u.rupiah(p.nominal) %></td>
+          <td><%- u.badgeBayar(p.status) %><% if (p.catatan && p.catatan.includes('PERLU ALOKASI MANUAL')) { %> <%- u.badge('danger', 'perlu alokasi manual') %><% } %></td>
+          <td class="text-end"><a href="/admin/pembayaran/<%= p.id %>" class="btn btn-white btn-sm">Lihat</a></td></tr>
+      <% }) %>
+      <% if (!list.length) { %><tr><td colspan="7" class="text-center text-secondary py-6">Belum ada pembayaran.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
 <%- include('../partials/foot') %>

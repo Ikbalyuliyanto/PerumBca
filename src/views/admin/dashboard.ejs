@@ -1,47 +1,57 @@
 <%- include('../partials/head') %>
-<div class="page-head">
-  <div><h1>Halo, <%= user.nama %> 👋</h1><div class="sub">Ringkasan iuran <%= u.periodeLabel(periode) %></div></div>
-  <% if (can('pembayaran.input')) { %><a href="/admin/bayar" class="btn btn-brand"><i class="bi bi-cash-coin"></i> Bayar Iuran</a><% } %>
+<% const totalKas = saldo.reduce((s, d) => s + d.saldo, 0); const maxS = Math.max(1, ...saldo.map(d => Math.abs(d.saldo)));
+   const target = tagBulan._sum.total || 0, masukIuran = tagBulan._sum.terbayar || 0, pct = target ? Math.round(masukIuran / target * 100) : 0; %>
+<div class="row g-6 mb-6">
+  <div class="col-xl-8">
+    <div class="bg-gradient-mixed p-8 rounded-3 h-100">
+      <h1 class="fs-3">👋 Halo, <%= user.nama %></h1>
+      <p class="mb-4">Ringkasan iuran <%= u.periodeLabel(periode) %>. Terkumpul <strong><%= u.rupiah(masukIuran) %></strong> dari target <%= u.rupiah(target) %>.</p>
+      <div class="progress mb-4" style="height:.5rem" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:<%= pct %>%"></div></div>
+      <% if (can('pembayaran.input')) { %><a href="/admin/bayar" class="btn btn-dark"><i class="ti ti-cash me-1"></i>Bayar Iuran</a><% } %>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card card-lg h-100">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Perlu ditindaklanjuti</h5></div>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between align-items-center"><a href="/admin/pembayaran?status=MENUNGGU" class="text-inherit"><i class="ti ti-hourglass me-2 text-warning"></i>Transfer menunggu verifikasi</a><span class="badge text-warning-emphasis bg-warning-subtle"><%= menunggu %></span></li>
+        <li class="list-group-item d-flex justify-content-between align-items-center"><a href="/admin/pengeluaran?status=PENDING" class="text-inherit"><i class="ti ti-clipboard-check me-2 text-info"></i>Pengeluaran menunggu persetujuan</a><span class="badge text-info-emphasis bg-info-subtle"><%= pending %></span></li>
+        <li class="list-group-item d-flex justify-content-between align-items-center"><a href="/admin/rumah?verifikasi=PERLU_VERIFIKASI" class="text-inherit"><i class="ti ti-alert-triangle me-2 text-danger"></i>Data rumah perlu dicek</a><span class="badge text-danger-emphasis bg-danger-subtle"><%= verifikasi %></span></li>
+      </ul>
+    </div>
+  </div>
 </div>
 
-<% if (menunggu || pending || verifikasi) { %>
-<div class="d-flex flex-wrap gap-2 mb-3">
-  <% if (menunggu) { %><a href="/admin/pembayaran?status=MENUNGGU" class="btn btn-sm btn-warning"><i class="bi bi-hourglass-split"></i> <%= menunggu %> transfer menunggu verifikasi</a><% } %>
-  <% if (pending) { %><a href="/admin/pengeluaran?status=PENDING" class="btn btn-sm btn-warning"><i class="bi bi-clipboard-check"></i> <%= pending %> pengeluaran menunggu persetujuan</a><% } %>
-  <% if (verifikasi) { %><a href="/admin/impor" class="btn btn-sm btn-outline-danger"><i class="bi bi-exclamation-triangle"></i> <%= verifikasi %> data rumah perlu dicek</a><% } %>
-</div>
-<% } %>
-
-<div class="row g-3 mb-3">
-  <div class="col-6 col-xl-3"><div class="card stat"><div class="ico ico-green"><i class="bi bi-cash-stack"></i></div><div><div class="val money"><%= u.rupiah(tagBulan._sum.terbayar) %></div><div class="lbl">Terkumpul bulan ini</div></div></div></div>
-  <div class="col-6 col-xl-3"><div class="card stat"><div class="ico ico-blue"><i class="bi bi-receipt"></i></div><div><div class="val money"><%= u.rupiah(tagBulan._sum.total) %></div><div class="lbl">Target bulan ini (<%= tagBulan._count %> rumah)</div></div></div></div>
-  <div class="col-6 col-xl-3"><div class="card stat"><div class="ico ico-red"><i class="bi bi-exclamation-circle"></i></div><div><div class="val money"><%= u.rupiah(tunggakan.n) %></div><div class="lbl">Total tunggakan · <%= tunggakan.rumah %> rumah</div></div></div></div>
-  <div class="col-6 col-xl-3"><div class="card stat"><div class="ico ico-violet"><i class="bi bi-bank"></i></div><div><div class="val money"><%= u.rupiah(saldo.reduce((s, d) => s + d.saldo, 0)) %></div><div class="lbl">Total saldo kas</div></div></div></div>
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4 mb-6">
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-cash', color: 'success', label: 'Terkumpul bulan ini', value: u.rupiah(masukIuran) }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-receipt', color: 'info', label: 'Target bulan ini (' + tagBulan._count + ' rumah)', value: u.rupiah(target) }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-alert-circle', color: 'danger', label: 'Total tunggakan · ' + tunggakan.rumah + ' rumah', value: u.rupiah(tunggakan.n), href: '/admin/tagihan?tunggakan=1' }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-building-bank', color: 'primary', label: 'Total saldo kas', value: u.rupiah(totalKas), href: '/admin/ledger' }) %></div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-7">
-    <div class="card h-100">
-      <div class="card-head"><h2>Saldo per dana</h2><% if (can('ledger.lihat')) { %><a href="/admin/ledger" class="small">Buku kas →</a><% } %></div>
-      <div class="card-body">
-        <% const maxS = Math.max(1, ...saldo.map(d => Math.abs(d.saldo))); %>
+<div class="row g-6">
+  <div class="col-xl-7">
+    <div class="card card-lg h-100">
+      <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center"><h5 class="mb-0">Saldo per dana</h5><% if (can('ledger.lihat')) { %><a href="/admin/ledger" class="btn btn-white btn-sm">Buku kas</a><% } %></div>
+      <div class="card-body pt-0">
         <% saldo.forEach(d => { %>
-          <div class="mb-3"><div class="d-flex justify-content-between small mb-1"><span><%= d.nama %></span><span class="fw-semibold money"><%= u.rupiah(d.saldo) %></span></div>
-            <div class="progress" style="height:8px"><div class="progress-bar bg-success" style="width:<%= Math.round(Math.abs(d.saldo) / maxS * 100) %>%"></div></div></div>
+          <div class="mb-4"><div class="d-flex justify-content-between mb-1"><span><%= d.nama %></span><span class="fw-semibold money"><%= u.rupiah(d.saldo) %></span></div>
+            <div class="progress" style="height:.5rem"><div class="progress-bar bg-success" style="width:<%= Math.round(Math.abs(d.saldo) / maxS * 100) %>%"></div></div></div>
         <% }) %>
-        <div class="d-flex gap-4 small mt-3 pt-3 border-top"><div>Pemasukan bulan ini<div class="fw-semibold text-success money">+ <%= u.rupiah(masuk) %></div></div><div>Pengeluaran bulan ini<div class="fw-semibold text-danger money">− <%= u.rupiah(keluar) %></div></div></div>
+        <div class="d-flex gap-6 pt-4 border-top">
+          <div><div class="small text-secondary">Pemasukan bulan ini</div><div class="fw-semibold text-success money">+ <%= u.rupiah(masuk) %></div></div>
+          <div><div class="small text-secondary">Pengeluaran bulan ini</div><div class="fw-semibold text-danger money">− <%= u.rupiah(keluar) %></div></div>
+        </div>
       </div>
     </div>
   </div>
-  <div class="col-lg-5">
-    <div class="card h-100">
-      <div class="card-head"><h2>Rumah</h2><% if (can('rumah.lihat')) { %><a href="/admin/rumah" class="small">Data warga →</a><% } %></div>
-      <div class="card-body">
-        <% [['Ada penghuni', kondisi.AKTIF, 'kondisi-AKTIF'], ['Rumah kosong', kondisi.KOSONG, 'kondisi-KOSONG'], ['Tidak ditempati', kondisi.TIDAK_DITEMPATI, 'kondisi-TIDAK_DITEMPATI'], ['Pihak kedua', kondisi.PIHAK_KEDUA, 'kondisi-PIHAK_KEDUA']].forEach(([l, v, c]) => { %>
-          <div class="d-flex align-items-center justify-content-between py-2 border-bottom"><span><span class="badge <%= c %> me-2">&nbsp;</span><%= l %></span><b><%= v %></b></div>
-        <% }) %>
-        <div class="d-flex justify-content-between pt-2"><span class="text-muted">Total</span><b><%= totalRumah %></b></div>
-      </div>
+  <div class="col-xl-5">
+    <div class="card card-lg h-100">
+      <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center"><h5 class="mb-0">Rumah</h5><% if (can('rumah.lihat')) { %><a href="/admin/rumah" class="btn btn-white btn-sm">Data warga</a><% } %></div>
+      <ul class="list-group list-group-flush">
+        <% Object.keys(u.KONDISI).forEach(k => { %><li class="list-group-item d-flex justify-content-between align-items-center"><%- u.badgeKondisi(k) %><span class="fw-semibold"><%= kondisi[k] %></span></li><% }) %>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Total</span><span class="fw-bold"><%= totalRumah %></span></li>
+      </ul>
     </div>
   </div>
 </div>

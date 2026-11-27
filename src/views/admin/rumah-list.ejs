@@ -1,43 +1,49 @@
 <%- include('../partials/head') %>
-<% const hitung = (k) => list.filter(r => r.kondisi === k).length; %>
-<div class="page-head">
-  <div><h1>Data Warga</h1><div class="sub"><%= list.length %> rumah<% if (query.q || query.blok || query.kondisi || query.verifikasi) { %> (difilter)<% } %></div></div>
-  <% if (user.isSuperAdmin) { %><a href="/admin/rumah/baru" class="btn btn-brand"><i class="bi bi-plus-lg"></i> Tambah rumah</a><% } %>
+<%- include('../partials/page-header', { heading: 'Data Warga', sub: counts.semua + ' rumah terdaftar' }) %>
+  <% if (user.isSuperAdmin) { %><a href="/admin/rumah/baru" class="btn btn-primary"><i class="ti ti-plus me-1"></i>Tambah rumah</a><% } %>
 </div>
 
-<div class="card">
-  <form method="get" class="card-head flex-wrap">
-    <div class="d-flex gap-2 flex-wrap">
-      <% [['', 'Semua'], ['AKTIF', 'Ada penghuni'], ['KOSONG', 'Kosong'], ['TIDAK_DITEMPATI', 'Tidak ditempati'], ['PIHAK_KEDUA', 'Pihak kedua']].forEach(([k, l]) => { %>
-        <a href="?kondisi=<%= k %><%= query.blok ? '&blok=' + query.blok : '' %>" class="btn btn-sm <%= (query.kondisi || '') === k ? 'btn-brand' : 'btn-light' %>"><%= l %></a>
+<div class="row row-cols-2 row-cols-lg-4 g-4 mb-6">
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-home', color: 'success', label: 'Ada penghuni', value: counts.AKTIF, href: '?kondisi=AKTIF' }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-home-off', color: 'danger', label: 'Rumah kosong', value: counts.KOSONG, href: '?kondisi=KOSONG' }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-home-question', color: 'info', label: 'Tidak ditempati / pihak kedua', value: counts.TIDAK_DITEMPATI + counts.PIHAK_KEDUA }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-alert-circle', color: 'warning', label: 'Punya tunggakan', value: counts.nunggak }) %></div>
+</div>
+
+<div class="card card-lg">
+  <div class="card-header border-bottom-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <ul class="nav nav-pills gap-1">
+      <% [['', 'Semua', counts.semua], ['AKTIF', 'Ada penghuni', counts.AKTIF], ['KOSONG', 'Kosong', counts.KOSONG], ['TIDAK_DITEMPATI', 'Tidak ditempati', counts.TIDAK_DITEMPATI], ['PIHAK_KEDUA', 'Pihak kedua', counts.PIHAK_KEDUA]].forEach(([k, l, n]) => { %>
+        <li class="nav-item"><a class="nav-link py-1 px-3 <%= (query.kondisi || '') === k && !query.verifikasi ? 'active' : '' %>" href="?kondisi=<%= k %>"><%= l %> <span class="opacity-75 small"><%= n %></span></a></li>
       <% }) %>
-      <a href="?verifikasi=PERLU_VERIFIKASI" class="btn btn-sm <%= query.verifikasi ? 'btn-danger' : 'btn-outline-danger' %>"><i class="bi bi-exclamation-triangle"></i> Perlu dicek</a>
-    </div>
-    <div class="d-flex gap-2">
-      <select name="blok" class="form-select form-select-sm" style="width:auto"><option value="">Semua blok</option><% bloks.forEach(b => { %><option <%= query.blok === b.kode ? 'selected' : '' %>><%= b.kode %></option><% }) %></select>
-      <div class="input-group input-group-sm" style="max-width:220px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" value="<%= query.q || '' %>" class="form-control" placeholder="Cari rumah / nama"></div>
-      <button class="btn btn-sm btn-light">Cari</button>
-    </div>
-  </form>
+      <% if (counts.cek) { %><li class="nav-item"><a class="nav-link py-1 px-3 text-danger <%= query.verifikasi ? 'active' : '' %>" href="?verifikasi=PERLU_VERIFIKASI"><i class="ti ti-alert-triangle"></i> Perlu dicek <span class="small"><%= counts.cek %></span></a></li><% } %>
+    </ul>
+    <form method="get" class="d-flex gap-2">
+      <% if (query.kondisi) { %><input type="hidden" name="kondisi" value="<%= query.kondisi %>"><% } %>
+      <select name="blok" class="form-select form-select-sm" style="width:auto" aria-label="Blok"><option value="">Semua blok</option><% bloks.forEach(b => { %><option <%= query.blok === b.kode ? 'selected' : '' %>><%= b.kode %></option><% }) %></select>
+      <input name="q" value="<%= query.q || '' %>" class="form-control form-control-sm" placeholder="Cari rumah / nama" style="width:180px">
+      <button class="btn btn-white btn-sm" aria-label="Cari"><i class="ti ti-search"></i></button>
+    </form>
+  </div>
   <div class="table-responsive">
-  <table class="table table-hover align-middle">
-    <thead><tr><th>Rumah</th><th>Penghuni</th><th class="d-none d-md-table-cell">Status</th><th class="text-end">Tunggakan</th><th class="text-end" style="width:170px"></th></tr></thead>
-    <tbody>
-    <% list.forEach(r => { const p = r.penghunian[0]; %>
-      <tr>
-        <td><a href="/admin/rumah/<%= r.id %>" class="house text-reset"><%= r.kode %></a><% if (r.verifikasi === 'PERLU_VERIFIKASI') { %> <i class="bi bi-exclamation-triangle-fill text-danger" title="Perlu dicek"></i><% } %></td>
-        <td><div><%= p ? p.nama : '—' %></div><div class="small text-muted"><% if (p && p.noWa) { %><i class="bi bi-whatsapp text-success"></i> <%= p.noWa %><% } else { %>tanpa WA<% } %></div></td>
-        <td class="d-none d-md-table-cell"><span class="badge kondisi-<%= r.kondisi %>"><%= {AKTIF:'Ada penghuni',KOSONG:'Kosong',TIDAK_DITEMPATI:'Tidak ditempati',PIHAK_KEDUA:'Pihak kedua'}[r.kondisi] %></span></td>
-        <td class="text-end money <%= r.tunggakan.sisa ? 'text-danger fw-semibold' : 'text-muted' %>"><%= r.tunggakan.sisa ? u.rupiah(r.tunggakan.sisa) : '—' %><% if (r.tunggakan.bulan) { %><div class="small fw-normal"><%= r.tunggakan.bulan %> bulan</div><% } %></td>
-        <td class="text-end text-nowrap">
-          <% if (can('pembayaran.input')) { %><a href="/admin/bayar/<%= r.id %>" class="btn btn-sm btn-light"><i class="bi bi-cash-coin"></i> Bayar</a><% } %>
-          <a href="/admin/rumah/<%= r.id %>" class="btn btn-sm btn-light">Detail</a>
-        </td>
-      </tr>
-    <% }) %>
-    <% if (!list.length) { %><tr><td colspan="5" class="text-center text-muted py-4">Tidak ada data.</td></tr><% } %>
-    </tbody>
-  </table>
+    <table class="table text-nowrap mb-0 table-centered table-hover">
+      <thead><tr><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Tunggakan</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+      <% list.forEach(r => { const p = r.penghunian[0]; %>
+        <tr>
+          <td><a href="/admin/rumah/<%= r.id %>" class="fw-bold text-inherit"><%= r.kode %></a><% if (r.verifikasi === 'PERLU_VERIFIKASI') { %> <i class="ti ti-alert-triangle text-danger" data-bs-toggle="tooltip" title="Data perlu dicek"></i><% } %></td>
+          <td><div><%= p ? p.nama : '—' %></div><div class="small text-secondary"><% if (p && p.noWa) { %><i class="ti ti-brand-whatsapp text-success"></i> <%= p.noWa %><% } else { %>belum ada WA<% } %></div></td>
+          <td><%- u.badgeKondisi(r.kondisi) %></td>
+          <td class="text-end money"><% if (r.tunggakan.sisa) { %><span class="text-danger fw-semibold"><%= u.rupiah(r.tunggakan.sisa) %></span><div class="small text-secondary"><%= r.tunggakan.bulan %> bulan</div><% } else { %><span class="text-secondary">—</span><% } %></td>
+          <td class="text-end">
+            <% if (can('pembayaran.input')) { %><a href="/admin/bayar/<%= r.id %>" class="btn btn-white btn-sm">Bayar</a><% } %>
+            <a href="/admin/rumah/<%= r.id %>" class="btn btn-white btn-sm">Detail</a>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!list.length) { %><tr><td colspan="5" class="text-center text-secondary py-6">Tidak ada data.</td></tr><% } %>
+      </tbody>
+    </table>
   </div>
 </div>
 <%- include('../partials/foot') %>

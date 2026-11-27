@@ -1,46 +1,47 @@
 <%- include('../partials/head') %>
-<div class="page-head">
-  <div><a href="/admin/bayar" class="small text-muted"><i class="bi bi-arrow-left"></i> Bayar Iuran</a>
-    <h1>Rumah <%= rumah.kode %></h1><div class="sub"><%= rumah.penghunian[0]?.nama || 'Belum ada nama penghuni' %></div></div>
-  <div class="month-nav"><a href="?tahun=<%= tahun - 1 %>"><i class="bi bi-chevron-left"></i></a><span><%= tahun %></span><a href="?tahun=<%= tahun + 1 %>"><i class="bi bi-chevron-right"></i></a></div>
+<%- include('../partials/page-header', { heading: 'Rumah ' + rumah.kode, sub: u.esc(rumah.penghunian[0]?.nama || 'Belum ada nama penghuni'), back: ['/admin/bayar', 'Bayar Iuran'] }) %>
+  <div class="period-nav"><a href="?tahun=<%= tahun - 1 %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= tahun %></span><a href="?tahun=<%= tahun + 1 %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a></div>
 </div>
-<div class="card">
-  <div class="card-head"><h2>Centang iuran yang dibayar</h2>
-    <button type="button" class="btn btn-sm btn-light" id="pay-all" form="pay-form"><i class="bi bi-check2-square"></i> Centang semua</button></div>
-  <form method="post" id="pay-form" data-confirm="Simpan pembayaran iuran yang dicentang?">
-    <%- include('../partials/csrf') %>
-    <input type="hidden" name="tahun" value="<%= tahun %>">
-    <div class="table-responsive">
-    <table class="table pay-grid align-middle">
-      <thead><tr><th>Bulan</th>
-        <% jenis.forEach(j => { %><th><button type="button" class="btn btn-link btn-sm p-0 text-reset fw-semibold text-decoration-none" data-col="<%= j.kode %>"><%= j.nama %></button></th><% }) %>
-        <th></th></tr></thead>
-      <tbody>
-      <% grid.forEach(g => { const adaBelum = jenis.some(j => g.sel[j.kode].st === 'BELUM'); %>
-        <tr><td class="fw-semibold"><%= u.periodeLabel(g.periode) %></td>
-          <% jenis.forEach(j => { const c = g.sel[j.kode]; %><td>
-            <% if (c.st === 'BELUM' && can('pembayaran.input')) { %>
-              <label class="chk"><input type="checkbox" name="p" value="<%= g.periode %>|<%= j.kode %>" data-periode="<%= g.periode %>" data-kode="<%= j.kode %>" data-nominal="<%= c.nominal %>"><span><%= u.rupiah(c.nominal) %></span></label>
-            <% } else if (c.st === 'LUNAS') { %><span class="cell-done LUNAS"><i class="bi bi-check-lg"></i> Lunas</span>
-            <% } else if (c.st === 'SHEET') { %><span class="cell-done SHEET" title="Tercatat lunas di sheet lama"><i class="bi bi-check-lg"></i> Sheet</span>
-            <% } else if (c.st === 'BEBAS') { %><span class="cell-done BEBAS">—</span>
-            <% } else { %><span class="pill pill-BELUM">Belum</span><% } %>
-          </td><% }) %>
-          <td><% if (adaBelum) { %><button type="button" class="btn btn-sm btn-light" data-row="<%= g.periode %>">semua</button><% } %></td>
-        </tr>
-      <% }) %>
-      </tbody>
-    </table>
+
+<form method="post" id="pay-form" data-confirm="Simpan pembayaran iuran yang dicentang?">
+  <%- include('../partials/csrf') %>
+  <input type="hidden" name="tahun" value="<%= tahun %>">
+  <div class="card card-lg">
+    <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">Centang iuran yang dibayar</h5>
+      <button type="button" class="btn btn-white btn-sm" id="pay-all"><i class="ti ti-checkbox me-1"></i>Centang semua</button>
     </div>
-    <div class="sticky-bar">
-      <div><div class="total-big" id="pay-total">Rp0</div><div class="small text-muted" id="pay-count">0 iuran dipilih</div></div>
+    <div class="table-responsive">
+      <table class="table text-nowrap mb-0 table-centered pay-grid">
+        <thead><tr><th>Bulan</th>
+          <% jenis.forEach(j => { %><th><button type="button" class="btn btn-link btn-sm p-0 text-inherit fw-semibold" data-col="<%= j.kode %>" title="Centang semua bulan"><%= j.nama %></button></th><% }) %>
+          <th></th></tr></thead>
+        <tbody>
+        <% grid.forEach(g => { const adaBelum = jenis.some(j => g.sel[j.kode].st === 'BELUM'); %>
+          <tr><td class="fw-semibold"><%= u.periodeLabel(g.periode) %></td>
+            <% jenis.forEach(j => { const c = g.sel[j.kode]; %><td>
+              <% if (c.st === 'BELUM' && can('pembayaran.input')) { %>
+                <label class="chk"><input type="checkbox" name="p" value="<%= g.periode %>|<%= j.kode %>" data-periode="<%= g.periode %>" data-kode="<%= j.kode %>" data-nominal="<%= c.nominal %>"><span><%= u.rupiah(c.nominal) %></span></label>
+              <% } else if (c.st === 'LUNAS') { %><span class="cell cell-ok"><i class="ti ti-check me-1"></i>Lunas</span>
+              <% } else if (c.st === 'SHEET') { %><span class="cell cell-sheet" title="Tercatat lunas di sheet lama"><i class="ti ti-check me-1"></i>Sheet</span>
+              <% } else if (c.st === 'BEBAS') { %><span class="cell cell-free">—</span>
+              <% } else { %><%- u.badgeIuran('BELUM') %><% } %>
+            </td><% }) %>
+            <td class="text-end"><% if (adaBelum) { %><button type="button" class="btn btn-white btn-sm" data-row="<%= g.periode %>">semua</button><% } %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="action-bar">
+      <div><div class="fs-4 fw-bold text-primary" id="pay-total">Rp0</div><div class="small text-secondary" id="pay-count">0 iuran dipilih</div></div>
       <div class="d-flex gap-2 align-items-center flex-wrap">
-        <input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0,10) %>" style="width:auto">
-        <input name="catatan" class="form-control form-control-sm" placeholder="Catatan (opsional)" style="width:180px">
-        <button class="btn btn-brand" id="pay-submit" disabled><i class="bi bi-save"></i> Simpan pembayaran</button>
+        <input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0, 10) %>" style="width:auto">
+        <input name="catatan" class="form-control form-control-sm" placeholder="Catatan (opsional)" style="width:11rem">
+        <button class="btn btn-primary" id="pay-submit" disabled><i class="ti ti-device-floppy me-1"></i>Simpan pembayaran</button>
       </div>
     </div>
-  </form>
-</div>
-<p class="small text-muted mt-2"><span class="cell-done SHEET py-0">Sheet</span> = tercatat lunas di sheet 2026 (sebelum sistem), tidak masuk kas. <span class="text-muted">—</span> = tidak wajib (rumah kosong / tidak ditempati).</p>
+  </div>
+</form>
+<p class="small text-secondary mt-3"><span class="cell cell-sheet py-0">Sheet</span> = tercatat lunas di sheet 2026 (sebelum sistem). — = tidak wajib (rumah kosong / tidak ditempati).</p>
 <%- include('../partials/foot') %>

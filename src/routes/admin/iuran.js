@@ -34,10 +34,7 @@ r.post('/dana/:id', requirePerm('kebijakan.kelola'), async (req, res) => {
   res.redirect('/admin/kebijakan');
 });
 
-r.get('/kebijakan/baru', requirePerm('kebijakan.kelola'), async (req, res) => {
-  const dasar = await prisma.kebijakan.findFirst({ orderBy: { berlakuMulai: 'desc' }, include: { komponen: { orderBy: { urutan: 'asc' } } } });
-  res.render('admin/kebijakan-form', { title: 'Kebijakan iuran baru', dasar, dana: await prisma.dana.findMany({ where: { aktif: true } }) });
-});
+r.get('/kebijakan/baru', (req, res) => res.redirect('/admin/jenis-iuran'));
 
 // Kebijakan baru = versi baru dengan tanggal efektif. Versi lama tetap utuh,
 // tagihan lama tetap memakai snapshot nominalnya.

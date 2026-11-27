@@ -31,8 +31,10 @@ r.get('/rumah', requirePerm('rumah.lihat'), async (req, res) => {
   rumah.sort((a, b) => a.blok.urutan - b.blok.urutan || a.blok.kode.localeCompare(b.blok.kode) || a.nomor.localeCompare(b.nomor, 'id', { numeric: true }));
   const tung = await iuran.tunggakanSemua();
   let list = rumah.map((x) => ({ ...x, kondisi: x.status[0]?.kondisi || 'AKTIF', tunggakan: tung.get(x.id) || { sisa: 0, bulan: 0 } }));
+  const counts = { semua: list.length, AKTIF: 0, KOSONG: 0, TIDAK_DITEMPATI: 0, PIHAK_KEDUA: 0, cek: 0, nunggak: 0 };
+  for (const x of list) { counts[x.kondisi]++; if (x.verifikasi === 'PERLU_VERIFIKASI') counts.cek++; if (x.tunggakan.sisa) counts.nunggak++; }
   if (kondisi) list = list.filter((x) => x.kondisi === kondisi);
-  res.render('admin/rumah-list', { title: 'Data rumah', list, bloks: await prisma.blok.findMany({ orderBy: [{ urutan: 'asc' }, { kode: 'asc' }] }) });
+  res.render('admin/rumah-list', { title: 'Data Warga', counts, list, bloks: await prisma.blok.findMany({ orderBy: [{ urutan: 'asc' }, { kode: 'asc' }] }) });
 });
 
 r.get('/rumah/baru', requireSuperAdmin, async (req, res) => {

@@ -1,5 +1,6 @@
 <%- include('../partials/head') %>
-<h1 class="h4">Rumah saya</h1>
-<% if (!rumah.length) { %><p class="text-muted">Akun ini belum terhubung ke rumah. Hubungi pengurus.</p><% } %>
-<div class="list-group"><% rumah.forEach(r => { %><a class="list-group-item list-group-item-action" href="/r/<%= r.token %>">Rumah <%= r.kode %></a><% }) %></div>
+<%- include('../partials/page-header', { heading: 'Rumah saya' }) %>
+</div>
+<% if (!rumah.length) { %><div class="alert alert-info">Akun ini belum terhubung ke rumah. Hubungi pengurus.</div><% } %>
+<div class="list-group"><% rumah.forEach(r => { %><a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/r/<%= r.token %>">Rumah <%= r.kode %><i class="ti ti-chevron-right"></i></a><% }) %></div>
 <%- include('../partials/foot') %>

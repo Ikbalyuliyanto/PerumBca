@@ -1,31 +1,32 @@
 <%- include('../partials/head') %>
-<h1 class="h4">Pengaturan</h1>
 <% const help = {
-  nama_perumahan: 'Tampil di kuitansi.',
-  rekening_info: 'Info rekening perumahan untuk transfer (tampil di halaman warga).',
-  tagihan_otomatis: 'true/false — buat tagihan otomatis tiap bulan pukul 08:00 WIB.',
-  tanggal_tagihan: 'Tanggal pembuatan tagihan otomatis (1-28).',
-  hari_pengingat: 'Tanggal kirim pengingat tunggakan, pisahkan koma (mis. 10,20).',
-  jatuh_tempo_hari: 'Informasi jatuh tempo (tanggal).',
-  template_tagihan: 'Variabel: {nama} {rumah} {periode} {nominal} {tunggakan} {link}',
-  template_pengingat: 'Variabel: {nama} {rumah} {tunggakan} {link}',
-  template_konfirmasi: 'Variabel: {nama} {rumah} {nomor} {nominal} {tunggakan}',
-  ringkasan_publik: 'true/false — tampilkan saldo dana publik ke warga.',
-  midtrans_fee_dana: 'Kode dana yang menanggung biaya Midtrans (mis. KAS).',
-  midtrans_fee_flat: 'Biaya Midtrans tetap per transaksi (Rp), 0 = tidak dicatat.',
-  midtrans_fee_persen: 'Biaya Midtrans persen dari nominal, mis. 0.7',
-  komponen_impor: 'Kode komponen default untuk centang di CSV impor.',
+  nama_perumahan: ['Nama perumahan', 'Tampil di kuitansi.'],
+  rekening_info: ['Info rekening', 'Rekening perumahan untuk transfer (tampil di halaman warga).'],
+  tagihan_otomatis: ['Tagihan otomatis', 'true / false — buat tagihan tiap bulan pukul 08:00 WIB.'],
+  tanggal_tagihan: ['Tanggal tagihan', 'Tanggal pembuatan tagihan otomatis (1–28).'],
+  hari_pengingat: ['Tanggal pengingat', 'Pisahkan dengan koma, mis. 10,20.'],
+  jatuh_tempo_hari: ['Jatuh tempo', 'Tanggal jatuh tempo (informasi).'],
+  template_tagihan: ['Pesan tagihan', 'Variabel: {nama} {rumah} {periode} {nominal} {tunggakan} {link}'],
+  template_pengingat: ['Pesan pengingat', 'Variabel: {nama} {rumah} {tunggakan} {link}'],
+  template_konfirmasi: ['Pesan konfirmasi bayar', 'Variabel: {nama} {rumah} {nomor} {nominal} {tunggakan}'],
+  ringkasan_publik: ['Saldo tampil ke warga', 'true / false'],
+  midtrans_fee_dana: ['Dana biaya Midtrans', 'Kode dana yang menanggung biaya online (mis. KAS).'],
+  midtrans_fee_flat: ['Biaya Midtrans tetap (Rp)', '0 = tidak dicatat.'],
+  midtrans_fee_persen: ['Biaya Midtrans (%)', 'mis. 0.7'],
+  komponen_impor: ['Iuran default impor', 'Kode iuran untuk centang di CSV impor.'],
 }; %>
-<div class="card p-3">
-<form method="post" action="/admin/pengaturan">
-  <%- include('../partials/csrf') %>
-  <% keys.forEach(k => { %>
-    <div class="mb-3"><label class="form-label small fw-semibold"><%= k %></label>
-      <% if (k.startsWith('template_') || k === 'rekening_info') { %><textarea name="<%= k %>" rows="2" class="form-control form-control-sm"><%= s[k] %></textarea>
-      <% } else { %><input name="<%= k %>" value="<%= s[k] %>" class="form-control form-control-sm"><% } %>
-      <div class="form-text"><%= help[k] || '' %></div></div>
-  <% }) %>
-  <button class="btn btn-brand">Simpan</button>
-</form>
+<%- include('../partials/page-header', { heading: 'Pengaturan' }) %>
 </div>
+<form method="post" action="/admin/pengaturan" class="card card-lg" style="max-width:52rem">
+  <%- include('../partials/csrf') %>
+  <div class="card-body">
+    <% keys.forEach(k => { const h = help[k] || [k, '']; %>
+      <div class="mb-4"><label class="form-label fw-semibold" for="s-<%= k %>"><%= h[0] %></label>
+        <% if (k.startsWith('template_') || k === 'rekening_info') { %><textarea id="s-<%= k %>" name="<%= k %>" rows="2" class="form-control"><%= s[k] %></textarea>
+        <% } else { %><input id="s-<%= k %>" name="<%= k %>" value="<%= s[k] %>" class="form-control"><% } %>
+        <div class="form-text"><%= h[1] %></div></div>
+    <% }) %>
+  </div>
+  <div class="action-bar"><span></span><button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan</button></div>
+</form>
 <%- include('../partials/foot') %>

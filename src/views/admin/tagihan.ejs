@@ -1,32 +1,43 @@
 <%- include('../partials/head') %>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-  <h1 class="h4 m-0">Tagihan</h1>
-  <% if (can('tagihan.generate')) { %>
-  <form method="post" action="/admin/tagihan/generate" class="d-flex flex-wrap gap-2 align-items-center" data-confirm="Buat tagihan untuk semua rumah yang wajib bayar pada periode ini?">
-    <%- include('../partials/csrf') %>
-    <input type="month" name="periode" value="<%= periode %>" class="form-control form-control-sm" style="width:auto" required>
-    <label class="small"><input type="checkbox" name="kirimWa"> kirim WA</label>
-    <button class="btn btn-sm btn-brand">Buat tagihan</button>
-  </form>
-  <% } %>
+<%- include('../partials/page-header', { heading: 'Tagihan', sub: 'Tagihan dibuat otomatis tiap bulan. Bisa juga dibuat manual di sini.' }) %>
+  <% if (can('tagihan.generate')) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-generate"><i class="ti ti-file-plus me-1"></i>Buat tagihan</button><% } %>
 </div>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-6 col-md-2"><input type="month" name="periode" value="<%= periode %>" class="form-control form-control-sm"></div>
-  <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">Semua status</option><% ['BELUM','SEBAGIAN','LUNAS','DIBATALKAN'].forEach(s => { %><option <%= query.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
-  <div class="col-6 col-md-2"><select name="blok" class="form-select form-select-sm"><option value="">Semua blok</option><% bloks.forEach(b => { %><option <%= query.blok === b.kode ? 'selected' : '' %>><%= b.kode %></option><% }) %></select></div>
-  <div class="col-6 col-md-3 small d-flex align-items-center"><label><input type="checkbox" name="tunggakan" value="1" <%= query.tunggakan ? 'checked' : '' %>> semua tunggakan (lintas periode)</label></div>
-  <div class="col-md-1"><button class="btn btn-sm btn-outline-secondary w-100">Filter</button></div>
-</form>
-<div class="card"><div class="table-responsive"><table class="table table-sm table-hover m-0">
-  <thead><tr><th>Periode</th><th>Rumah</th><th>Penghuni</th><th class="text-end">Total</th><th class="text-end">Terbayar</th><th class="text-end">Sisa</th><th>Status</th><th></th></tr></thead><tbody>
-  <% list.forEach(t => { %>
-    <tr><td><%= t.periode %></td><td><a href="/admin/rumah/<%= t.rumahId %>"><%= t.rumah.kode %></a></td><td class="small"><%= t.rumah.penghunian[0]?.nama || '-' %></td>
-      <td class="text-end money"><%= u.rupiah(t.total) %></td><td class="text-end money"><%= u.rupiah(t.terbayar) %></td><td class="text-end money"><%= u.rupiah(t.total - t.terbayar) %></td>
-      <td><span class="badge text-bg-<%= {LUNAS:'success',SEBAGIAN:'warning',BELUM:'danger',DIBATALKAN:'secondary'}[t.status] %>"><%= t.status %></span></td>
-      <td><% if (can('pembayaran.input') && ['BELUM','SEBAGIAN'].includes(t.status)) { %><a class="btn btn-sm btn-outline-success py-0" href="/admin/pembayaran/baru?rumah=<%= t.rumahId %>">Bayar</a><% } %></td></tr>
-  <% }) %>
-  <% if (!list.length) { %><tr><td colspan="8" class="text-muted">Tidak ada tagihan.</td></tr><% } %>
-  </tbody>
-  <tfoot><tr class="fw-semibold"><td colspan="3"><%= list.length %> tagihan</td><td class="text-end money"><%= u.rupiah(sum.total) %></td><td class="text-end money"><%= u.rupiah(sum.terbayar) %></td><td class="text-end money"><%= u.rupiah(sum.total - sum.terbayar) %></td><td colspan="2"></td></tr></tfoot>
-</table></div></div>
+<div class="row row-cols-1 row-cols-md-3 g-4 mb-6">
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-receipt', color: 'info', label: 'Total tagihan (' + list.length + ')', value: u.rupiah(sum.total) }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-circle-check', color: 'success', label: 'Terbayar', value: u.rupiah(sum.terbayar) }) %></div>
+  <div class="col"><%- include('../partials/stat', { icon: 'ti-hourglass', color: 'danger', label: 'Sisa', value: u.rupiah(sum.total - sum.terbayar) }) %></div>
+</div>
+<div class="card card-lg">
+  <form method="get" class="card-header border-bottom-0 d-flex flex-wrap gap-2 align-items-center">
+    <input type="month" name="periode" value="<%= periode %>" class="form-control form-control-sm" style="width:auto" <%= query.tunggakan ? 'disabled' : '' %>>
+    <select name="status" class="form-select form-select-sm" style="width:auto"><option value="">Semua status</option><% ['BELUM','SEBAGIAN','LUNAS','DIBATALKAN'].forEach(s => { %><option value="<%= s %>" <%= query.status === s ? 'selected' : '' %>><%= s.charAt(0) + s.slice(1).toLowerCase() %></option><% }) %></select>
+    <select name="blok" class="form-select form-select-sm" style="width:auto"><option value="">Semua blok</option><% bloks.forEach(b => { %><option <%= query.blok === b.kode ? 'selected' : '' %>><%= b.kode %></option><% }) %></select>
+    <div class="form-check ms-2"><input class="form-check-input" type="checkbox" name="tunggakan" value="1" id="f-tung" <%= query.tunggakan ? 'checked' : '' %>><label class="form-check-label" for="f-tung">Semua tunggakan</label></div>
+    <button class="btn btn-white btn-sm">Tampilkan</button>
+  </form>
+  <div class="table-responsive">
+    <table class="table text-nowrap mb-0 table-centered table-hover">
+      <thead><tr><th>Bulan</th><th>Rumah</th><th>Penghuni</th><th class="text-end">Tagihan</th><th class="text-end">Sisa</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <% list.forEach(t => { %>
+        <tr><td><%= u.periodeLabel(t.periode) %></td><td><a href="/admin/rumah/<%= t.rumahId %>" class="fw-bold text-inherit"><%= t.rumah.kode %></a></td><td><%= t.rumah.penghunian[0]?.nama || '—' %></td>
+          <td class="text-end money"><%= u.rupiah(t.total) %></td><td class="text-end money"><%= u.rupiah(t.total - t.terbayar) %></td><td><%- u.badgeIuran(t.status) %></td>
+          <td class="text-end"><% if (can('pembayaran.input') && ['BELUM','SEBAGIAN'].includes(t.status)) { %><a class="btn btn-white btn-sm" href="/admin/bayar/<%= t.rumahId %>">Bayar</a><% } %></td></tr>
+      <% }) %>
+      <% if (!list.length) { %><tr><td colspan="7" class="text-center text-secondary py-6">Tidak ada tagihan.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% if (can('tagihan.generate')) { %>
+<div class="modal fade" id="modal-generate" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/tagihan/generate"><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Buat tagihan bulanan</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-3"><label class="form-label">Bulan</label><input type="month" name="periode" value="<%= periode %>" class="form-control" required></div>
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="kirimWa" id="kirimWa"><label class="form-check-label" for="kirimWa">Kirim pemberitahuan WhatsApp</label></div>
+    <div class="form-text">Rumah yang sudah punya tagihan bulan itu dilewati. Rumah kosong yang bebas iuran tidak ditagih.</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Buat tagihan</button></div>
+</form></div></div>
+<% } %>
 <%- include('../partials/foot') %>

@@ -1,0 +1,34 @@
+/* Tambahan kecil di atas Dasher. Hanya memakai variabel tema (--ds-*) agar aman di mode terang & gelap. */
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.min-w-0 { min-width: 0; }
+.cursor-pointer { cursor: pointer; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+/* Navigasi bulan / tahun */
+.period-nav { display: inline-flex; align-items: center; gap: .25rem; border: 1px solid var(--ds-border-color); border-radius: .75rem; padding: .25rem; background: var(--ds-body-bg); }
+.period-nav a { padding: .35rem .6rem; border-radius: .5rem; color: var(--ds-body-color); }
+.period-nav a:hover { background: var(--ds-secondary-bg); }
+.period-nav span { min-width: 9rem; text-align: center; font-weight: 600; }
+
+/* Grid centang bayar sebagian */
+.pay-grid th:not(:first-child), .pay-grid td:not(:first-child) { text-align: center; }
+.chk { position: relative; display: inline-block; }
+.chk input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.chk span { display: inline-grid; place-items: center; min-width: 6rem; padding: .4rem .5rem; border-radius: .5rem; border: 1.5px dashed var(--ds-border-color); color: var(--ds-secondary-color); font-size: .8rem; font-weight: 600; }
+.chk input:checked + span { border: 1.5px solid var(--ds-primary); background: var(--ds-primary-bg-subtle); color: var(--ds-primary-text-emphasis); }
+.chk input:focus-visible + span { outline: 2px solid var(--ds-primary); }
+.cell { display: inline-grid; place-items: center; min-width: 6rem; padding: .4rem .5rem; border-radius: .5rem; font-size: .8rem; font-weight: 600; }
+.cell-ok { background: var(--ds-success-bg-subtle); color: var(--ds-success-text-emphasis); }
+.cell-sheet { background: var(--ds-info-bg-subtle); color: var(--ds-info-text-emphasis); }
+.cell-free { color: var(--ds-secondary-color); }
+
+/* Bilah aksi menempel di bawah kartu */
+.action-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; background: var(--ds-card-bg, var(--ds-body-bg)); border-top: 1px solid var(--ds-border-color); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+
+/* Riwayat 12 bulan (sheet lama) */
+.month-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; font-size: .7rem; text-align: center; }
+.month-strip span { padding: 3px 0; border-radius: 4px; background: var(--ds-secondary-bg); color: var(--ds-secondary-color); }
+.month-strip span.ok { background: var(--ds-success-bg-subtle); color: var(--ds-success-text-emphasis); }
+
+@media print { #miniSidebar, .navbar-glass, footer, .no-print { display: none !important; } #content { margin: 0 !important; } }

@@ -43,3 +43,19 @@ exports.nextNomor = async (tx, prefix) => {
     RETURNING value`;
   return `${prefix}/${year}/${String(rows[0].value).padStart(5, '0')}`;
 };
+
+// ── Helper tampilan (badge gaya Dasher, aman mode gelap) ──
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+exports.esc = esc;
+exports.badge = (color, text, icon) => `<span class="badge text-${color}-emphasis bg-${color}-subtle">${icon ? `<i class="ti ${icon} me-1"></i>` : ''}${esc(text)}</span>`;
+const KONDISI = { AKTIF: ['success', 'Ada penghuni'], KOSONG: ['danger', 'Kosong'], TIDAK_DITEMPATI: ['info', 'Tidak ditempati'], PIHAK_KEDUA: ['warning', 'Pihak kedua'] };
+exports.KONDISI = KONDISI;
+exports.badgeKondisi = (k) => exports.badge(...(KONDISI[k] || ['secondary', k]));
+const IURAN = { LUNAS: ['success', 'Lunas', 'ti-circle-check'], SEBAGIAN: ['warning', 'Sebagian', 'ti-alert-triangle'], BELUM: ['danger', 'Belum', 'ti-circle-x'], BEBAS: ['secondary', 'Tidak wajib', 'ti-minus'], DIBATALKAN: ['secondary', 'Batal', 'ti-ban'] };
+exports.badgeIuran = (s) => exports.badge(...(IURAN[s] || ['secondary', s]));
+const BAYAR = { DIPOSTING: ['success', 'Diterima'], MENUNGGU: ['warning', 'Menunggu verifikasi'], DITOLAK: ['secondary', 'Ditolak'], DIBATALKAN: ['dark', 'Dibatalkan'] };
+exports.badgeBayar = (s) => exports.badge(...(BAYAR[s] || ['secondary', s]));
+const PGL = { DRAFT: ['secondary', 'Draft'], PENDING: ['warning', 'Menunggu persetujuan'], APPROVED: ['info', 'Disetujui, belum dibayar'], REJECTED: ['danger', 'Ditolak'], PAID: ['success', 'Sudah dibayar'], CANCELLED: ['secondary', 'Dibatalkan'] };
+exports.badgePengeluaran = (s) => exports.badge(...(PGL[s] || ['secondary', s]));
+exports.METODE = { TUNAI: 'Tunai', TRANSFER: 'Transfer', MIDTRANS: 'Online' };
+exports.JENIS_KAS = { SALDO_AWAL: 'Saldo awal', IURAN: 'Iuran', PENGELUARAN: 'Pengeluaran', BIAYA_MIDTRANS: 'Biaya online', PEMBALIK: 'Koreksi', LAINNYA: 'Lain-lain' };

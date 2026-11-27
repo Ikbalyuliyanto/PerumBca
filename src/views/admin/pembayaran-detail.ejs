@@ -1,69 +1,73 @@
 <%- include('../partials/head') %>
-<a href="/admin/pembayaran" class="small text-muted">&larr; Pembayaran</a>
-<h1 class="h4">Pembayaran <%= p.nomor %> <span class="badge text-bg-<%= {DIPOSTING:'success',MENUNGGU:'warning',DITOLAK:'secondary',DIBATALKAN:'dark'}[p.status] %> align-middle fs-6"><%= p.status %></span></h1>
-<div class="row g-3">
-<div class="col-lg-5">
-  <div class="card p-3 mb-3">
-    <dl class="row small mb-0">
-      <dt class="col-5">Rumah</dt><dd class="col-7"><a href="/admin/rumah/<%= p.rumahId %>"><%= p.rumah.kode %></a></dd>
-      <dt class="col-5">Metode</dt><dd class="col-7"><%= p.metode %></dd>
-      <dt class="col-5">Nominal</dt><dd class="col-7 money fw-semibold"><%= u.rupiah(p.nominal) %></dd>
-      <dt class="col-5">Tanggal</dt><dd class="col-7"><%= u.waktu(p.tanggal) %></dd>
-      <dt class="col-5">Dicatat oleh</dt><dd class="col-7"><%= users[p.dibuatOlehId] || (p.metode === 'TRANSFER' ? 'Warga (link)' : 'Sistem') %></dd>
-      <dt class="col-5">Diverifikasi</dt><dd class="col-7"><%= users[p.diverifikasiOlehId] || '-' %> <%= p.diverifikasiAt ? u.waktu(p.diverifikasiAt) : '' %></dd>
-      <% if (p.catatan) { %><dt class="col-5">Catatan</dt><dd class="col-7"><%= p.catatan %></dd><% } %>
-      <% if (p.alasanTolak) { %><dt class="col-5">Alasan tolak/batal</dt><dd class="col-7 text-danger"><%= p.alasanTolak %></dd><% } %>
-      <% if (p.midtrans) { %><dt class="col-5">Midtrans</dt><dd class="col-7"><%= p.midtrans.orderId %><br><%= p.midtrans.transactionId %> · <%= p.midtrans.paymentType %><br>settlement <%= u.waktu(p.midtrans.settlementAt) %><% if (p.midtrans.fee) { %><br>biaya <%= u.rupiah(p.midtrans.fee) %><% } %></dd><% } %>
-    </dl>
-    <% if (p.status === 'DIPOSTING') { %><a href="/admin/kuitansi/<%= p.id %>" class="btn btn-sm btn-outline-secondary mt-2" target="_blank"><i class="bi bi-printer"></i> Kuitansi</a><% } %>
-  </div>
-  <% if (p.bukti) { %>
-  <div class="card p-3 mb-3"><h2 class="h6">Bukti transfer</h2>
-    <% if (p.bukti.mime.startsWith('image/')) { %><a href="/file/<%= p.bukti.id %>" target="_blank"><img src="/file/<%= p.bukti.id %>" class="img-fluid rounded" alt="bukti"></a>
-    <% } else { %><a href="/file/<%= p.bukti.id %>" target="_blank">Lihat PDF</a><% } %>
-  </div>
-  <% } %>
+<%- include('../partials/page-header', { heading: 'Pembayaran ' + u.esc(p.nomor) + ' <span class="fs-6 align-middle">' + u.badgeBayar(p.status) + '</span>', back: ['/admin/pembayaran', 'Riwayat Bayar'] }) %>
+  <% if (p.status === 'DIPOSTING') { %><a href="/admin/kuitansi/<%= p.id %>" class="btn btn-white" target="_blank"><i class="ti ti-printer me-1"></i>Kuitansi</a><% } %>
 </div>
-<div class="col-lg-7">
-  <% if (p.alokasi.length) { %>
-  <div class="card p-3 mb-3"><h2 class="h6">Alokasi ke tagihan</h2>
-    <table class="table table-sm small"><thead><tr><th>Periode</th><th>Komponen</th><th class="text-end">Nominal</th></tr></thead><tbody>
-      <% p.alokasi.forEach(a => { %><tr><td><%= u.periodeLabel(a.tagihanItem.tagihan.periode) %></td><td><%= a.tagihanItem.nama %></td><td class="text-end money"><%= u.rupiah(a.nominal) %></td></tr><% }) %>
-    </tbody></table>
+<div class="row g-6">
+  <div class="col-xl-5">
+    <div class="card card-lg mb-6">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Rincian</h5></div>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Rumah</span><a href="/admin/rumah/<%= p.rumahId %>" class="fw-bold"><%= p.rumah.kode %></a></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Cara bayar</span><span><%= u.METODE[p.metode] %></span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Nominal</span><span class="fw-bold money"><%= u.rupiah(p.nominal) %></span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Tanggal</span><span><%= u.waktu(p.tanggal) %></span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Dicatat oleh</span><span><%= users[p.dibuatOlehId] || (p.metode === 'TRANSFER' ? 'Warga (link)' : 'Sistem') %></span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Diverifikasi</span><span><%= users[p.diverifikasiOlehId] || '—' %></span></li>
+        <% if (p.catatan) { %><li class="list-group-item"><div class="text-secondary small">Catatan</div><%= p.catatan %></li><% } %>
+        <% if (p.alasanTolak) { %><li class="list-group-item text-danger"><div class="small">Alasan tolak / batal</div><%= p.alasanTolak %></li><% } %>
+        <% if (p.midtrans) { %><li class="list-group-item small"><div class="text-secondary">Midtrans</div><%= p.midtrans.orderId %> · <%= p.midtrans.paymentType %><br>Settlement <%= u.waktu(p.midtrans.settlementAt) %><% if (p.midtrans.fee) { %> · biaya <%= u.rupiah(p.midtrans.fee) %><% } %></li><% } %>
+      </ul>
+    </div>
+    <% if (p.bukti) { %>
+    <div class="card card-lg mb-6">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Bukti transfer</h5></div>
+      <div class="card-body pt-0"><% if (p.bukti.mime.startsWith('image/')) { %><a href="/file/<%= p.bukti.id %>" target="_blank"><img src="/file/<%= p.bukti.id %>" class="img-fluid rounded" alt="Bukti transfer"></a><% } else { %><a href="/file/<%= p.bukti.id %>" target="_blank" class="btn btn-white">Lihat PDF</a><% } %></div>
+    </div>
+    <% } %>
   </div>
-  <% } %>
-
-  <% if (p.status === 'MENUNGGU' && can('pembayaran.verifikasi')) { %>
-  <div class="card p-3 mb-3 border border-warning">
-    <h2 class="h6">Verifikasi</h2>
-    <p class="small text-muted">Cocokkan dengan mutasi rekening sebelum menyetujui.</p>
-    <form method="post" action="/admin/pembayaran/<%= p.id %>/setujui" data-confirm="Setujui & posting pembayaran ini?">
-      <%- include('../partials/csrf') %>
-      <%- include('_alokasi', { tg }) %>
-      <div class="row g-2 align-items-end">
-        <div class="col-6"><label class="form-label small">Nominal sesuai mutasi</label><input name="nominal" data-money value="<%= p.nominal.toLocaleString('id-ID') %>" class="form-control form-control-sm"></div>
-        <div class="col-6"><button class="btn btn-success btn-sm w-100">Setujui</button></div>
+  <div class="col-xl-7">
+    <% if (p.alokasi.length) { %>
+    <div class="card card-lg mb-6">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Dibayarkan untuk</h5></div>
+      <div class="table-responsive"><table class="table mb-0 table-centered">
+        <thead><tr><th>Bulan</th><th>Iuran</th><th class="text-end">Nominal</th></tr></thead>
+        <tbody><% p.alokasi.forEach(a => { %><tr><td><%= u.periodeLabel(a.tagihanItem.tagihan.periode) %></td><td><%= a.tagihanItem.nama %></td><td class="text-end money"><%= u.rupiah(a.nominal) %></td></tr><% }) %></tbody>
+      </table></div>
+    </div>
+    <% } %>
+    <% if (p.status === 'MENUNGGU' && can('pembayaran.verifikasi')) { %>
+    <div class="card card-lg mb-6 border-warning">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Verifikasi</h5><div class="small text-secondary">Cocokkan dengan mutasi rekening sebelum menyetujui.</div></div>
+      <div class="card-body pt-0">
+        <form method="post" action="/admin/pembayaran/<%= p.id %>/setujui" data-confirm="Setujui pembayaran ini?">
+          <%- include('../partials/csrf') %>
+          <%- include('_alokasi', { tg }) %>
+          <div class="row g-3 align-items-end">
+            <div class="col-sm-6"><label class="form-label">Nominal sesuai mutasi</label><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money value="<%= p.nominal.toLocaleString('id-ID') %>" class="form-control" inputmode="numeric"></div></div>
+            <div class="col-sm-6"><button class="btn btn-success w-100"><i class="ti ti-check me-1"></i>Setujui</button></div>
+          </div>
+        </form>
+        <hr class="my-5">
+        <form method="post" action="/admin/pembayaran/<%= p.id %>/tolak" class="d-flex gap-2">
+          <%- include('../partials/csrf') %>
+          <input name="alasan" class="form-control" placeholder="Alasan penolakan" required>
+          <button class="btn btn-outline-danger">Tolak</button>
+        </form>
       </div>
-    </form>
-    <form method="post" action="/admin/pembayaran/<%= p.id %>/tolak" class="mt-3 d-flex gap-2">
-      <%- include('../partials/csrf') %>
-      <input name="alasan" class="form-control form-control-sm" placeholder="Alasan penolakan" required>
-      <button class="btn btn-outline-danger btn-sm">Tolak</button>
-    </form>
+    </div>
+    <% } %>
+    <% if (p.status === 'DIPOSTING' && can('pembayaran.koreksi')) { %>
+    <div class="card card-lg border-danger">
+      <div class="card-header border-bottom-0"><h5 class="mb-0 text-danger">Batalkan pembayaran</h5><div class="small text-secondary">Membuat entri pembalik di buku kas dan mengembalikan tagihan ke belum lunas. Tidak ada data yang dihapus.</div></div>
+      <div class="card-body pt-0">
+        <form method="post" action="/admin/pembayaran/<%= p.id %>/batal" class="d-flex gap-2" data-confirm="Yakin membatalkan pembayaran ini?">
+          <%- include('../partials/csrf') %>
+          <input name="alasan" class="form-control" placeholder="Alasan pembatalan" required>
+          <button class="btn btn-danger">Batalkan</button>
+        </form>
+      </div>
+    </div>
+    <% } %>
   </div>
-  <% } %>
-
-  <% if (p.status === 'DIPOSTING' && can('pembayaran.koreksi')) { %>
-  <div class="card p-3 border border-danger">
-    <h2 class="h6 text-danger">Batalkan pembayaran</h2>
-    <p class="small text-muted">Membuat transaksi pembalik di buku kas dan mengembalikan tagihan ke status belum lunas. Tidak ada data yang dihapus.</p>
-    <form method="post" action="/admin/pembayaran/<%= p.id %>/batal" class="d-flex gap-2" data-confirm="Yakin membatalkan pembayaran ini?">
-      <%- include('../partials/csrf') %>
-      <input name="alasan" class="form-control form-control-sm" placeholder="Alasan pembatalan" required>
-      <button class="btn btn-danger btn-sm">Batalkan</button>
-    </form>
-  </div>
-  <% } %>
-</div>
 </div>
 <%- include('../partials/foot') %>
