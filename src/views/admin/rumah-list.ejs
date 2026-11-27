@@ -10,8 +10,8 @@
   <div class="col"><%- include('../partials/stat', { icon: 'ti-alert-circle', color: 'warning', label: 'Punya tunggakan', value: counts.nunggak }) %></div>
 </div>
 
-<div class="card card-lg">
-  <div class="card-header border-bottom-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+<% const half = Math.ceil(list.length / 2); const parts = list.length > 8 ? [list.slice(0, half), list.slice(half)] : [list]; %>
+<div class="d-flex mb-4 flex-wrap justify-content-between align-items-center gap-3">
     <ul class="nav nav-pills gap-1">
       <% [['', 'Semua', counts.semua], ['AKTIF', 'Ada penghuni', counts.AKTIF], ['KOSONG', 'Kosong', counts.KOSONG], ['TIDAK_DITEMPATI', 'Tidak ditempati', counts.TIDAK_DITEMPATI], ['PIHAK_KEDUA', 'Pihak kedua', counts.PIHAK_KEDUA]].forEach(([k, l, n]) => { %>
         <li class="nav-item"><a class="nav-link py-1 px-3 <%= (query.kondisi || '') === k && !query.verifikasi ? 'active' : '' %>" href="?kondisi=<%= k %>"><%= l %> <span class="opacity-75 small"><%= n %></span></a></li>
@@ -24,15 +24,20 @@
       <input name="q" value="<%= query.q || '' %>" class="form-control form-control-sm" placeholder="Cari rumah / nama" style="width:180px">
       <button class="btn btn-white btn-sm" aria-label="Cari"><i class="ti ti-search"></i></button>
     </form>
-  </div>
-  <div class="table-responsive">
-    <table class="table text-nowrap mb-0 table-centered table-hover">
-      <thead><tr><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Tunggakan</th><th class="text-end">Aksi</th></tr></thead>
-      <tbody>
-      <% list.forEach(r => { const p = r.penghunian[0]; %>
+</div>
+
+<div class="row g-6">
+<% parts.forEach(rows => { %>
+  <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>">
+    <div class="card card-lg h-100">
+      <div class="table-responsive">
+        <table class="table text-nowrap mb-0 table-centered table-hover">
+          <thead><tr><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Tunggakan</th><th class="text-end">Aksi</th></tr></thead>
+          <tbody>
+      <% rows.forEach(r => { const p = r.penghunian[0]; %>
         <tr>
           <td><a href="/admin/rumah/<%= r.id %>" class="fw-bold text-inherit"><%= r.kode %></a><% if (r.verifikasi === 'PERLU_VERIFIKASI') { %> <i class="ti ti-alert-triangle text-danger" data-bs-toggle="tooltip" title="Data perlu dicek"></i><% } %></td>
-          <td><div><%= p ? p.nama : '—' %></div><div class="small text-secondary"><% if (p && p.noWa) { %><i class="ti ti-brand-whatsapp text-success"></i> <%= p.noWa %><% } else { %>belum ada WA<% } %></div></td>
+          <td class="text-truncate" style="max-width:10rem"><div class="text-truncate"><%= p ? p.nama : '—' %></div><div class="small text-secondary"><% if (p && p.noWa) { %><i class="ti ti-brand-whatsapp text-success"></i> <%= p.noWa %><% } else { %>belum ada WA<% } %></div></td>
           <td><%- u.badgeKondisi(r.kondisi) %></td>
           <td class="text-end money"><% if (r.tunggakan.sisa) { %><span class="text-danger fw-semibold"><%= u.rupiah(r.tunggakan.sisa) %></span><div class="small text-secondary"><%= r.tunggakan.bulan %> bulan</div><% } else { %><span class="text-secondary">—</span><% } %></td>
           <td class="text-end">
@@ -41,9 +46,12 @@
           </td>
         </tr>
       <% }) %>
-      <% if (!list.length) { %><tr><td colspan="5" class="text-center text-secondary py-6">Tidak ada data.</td></tr><% } %>
-      </tbody>
-    </table>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
+<% }) %>
+<% if (!list.length) { %><div class="col-12"><div class="card card-lg"><div class="card-body text-center text-secondary py-8">Tidak ada data.</div></div></div><% } %>
 </div>
 <%- include('../partials/foot') %>
