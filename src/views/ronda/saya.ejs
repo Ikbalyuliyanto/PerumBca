@@ -1,5 +1,6 @@
 <%- include('../partials/head') %>
 <% const stTukar = { MENUNGGU: ['warning', 'Menunggu'], DITERIMA: ['success', 'Ditukar'], DITOLAK: ['secondary', 'Ditolak'], BATAL: ['secondary', 'Batal'] };
+   const nm = (x) => x.anggota.nama + (x.anggota.rumah ? ' (' + x.anggota.rumah.kode + ')' : '');
    const pendek = (d) => d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); %>
 <div class="row justify-content-center"><div class="col-lg-7">
   <div class="card card-lg p-5 mb-6">
@@ -32,7 +33,7 @@
       <% mendatang.forEach(t => { %>
       <li class="list-group-item px-4 d-flex justify-content-between align-items-center gap-3">
         <div><div class="fw-semibold"><%= fmt(t.shift.tanggal) %></div>
-          <div class="small text-secondary">Regu <%= t.shift.regu.nomor %> · bersama <%= t.shift.tugas.filter(x => x.anggotaId !== a.id).map(x => x.anggota.nama).join(', ') || '—' %></div></div>
+          <div class="small text-secondary">Regu <%= t.shift.regu.nomor %> · bersama <%= t.shift.tugas.filter(x => x.anggotaId !== a.id).map(nm).join(', ') || '—' %></div></div>
         <% if (shiftLain.length) { %><button type="button" class="btn btn-white btn-sm text-nowrap" data-tukar="<%= t.id %>" data-jadwal="<%= t.shift.jadwalId %>" data-tukar-label="<%= fmt(t.shift.tanggal) %>"><i class="ti ti-arrows-exchange me-1"></i>Tukar</button><% } %>
       </li>
       <% }) %>
@@ -63,7 +64,7 @@
       <% [...shiftLain, ...mendatang.map(t => t.shift)].sort((x, y) => x.tanggal - y.tanggal).forEach(s => { const saya = s.tugas.some(x => x.anggotaId === a.id); %>
       <li class="list-group-item px-4 <%= saya ? 'bg-primary-subtle' : '' %>">
         <div class="d-flex justify-content-between"><span class="fw-semibold"><%= pendek(s.tanggal) %></span><span class="small text-secondary">Regu <%= s.regu.nomor %></span></div>
-        <div class="small"><%= s.tugas.map(x => x.anggota.nama).join(', ') %></div>
+        <div class="small"><%= s.tugas.map(nm).join(', ') %></div>
       </li>
       <% }) %>
     </ul>
@@ -83,7 +84,7 @@
     <label class="form-label">Kirim ke</label>
     <select name="keAnggotaId" class="form-select" id="tk-orang">
       <option value="">Semua yang piket malam itu (siapa cepat)</option>
-      <% shiftLain.forEach(s => s.tugas.forEach(x => { %><option value="<%= x.anggotaId %>" data-shift="<%= s.id %>"><%= x.anggota.nama %></option><% })) %>
+      <% shiftLain.forEach(s => s.tugas.forEach(x => { %><option value="<%= x.anggotaId %>" data-shift="<%= s.id %>"><%= nm(x) %></option><% })) %>
     </select>
     <p class="small text-secondary mt-3 mb-0">Link persetujuan dikirim lewat WhatsApp. Jika dikirim ke semua, permintaan hilang dari yang lain setelah ada yang menerima.</p>
   </div>

@@ -143,7 +143,7 @@ async function detail(jadwalId) {
     where: { id: jadwalId },
     include: {
       regu: { orderBy: { nomor: 'asc' }, include: { anggota: { orderBy: [{ urutan: 'asc' }, { id: 'asc' }], include: { anggota: { include: { rumah: true } } } }, shift: { orderBy: { tanggal: 'asc' } } } },
-      shift: { orderBy: { tanggal: 'asc' }, include: { regu: true, tugas: { orderBy: { id: 'asc' }, include: { anggota: true } } } },
+      shift: { orderBy: { tanggal: 'asc' }, include: { regu: true, tugas: { orderBy: { id: 'asc' }, include: { anggota: { include: { rumah: true } } } } } },
     },
   });
   if (!j) return null;
@@ -224,14 +224,14 @@ async function halamanAnggota(anggota) {
   const today = hariIni();
   const tugas = await prisma.rondaTugas.findMany({
     where: { anggotaId: anggota.id, shift: { jadwal: { status: 'TERKUNCI' } } },
-    include: { shift: { include: { regu: true, jadwal: true, tugas: { include: { anggota: true } } } } },
+    include: { shift: { include: { regu: true, jadwal: true, tugas: { include: { anggota: { include: { rumah: true } } } } } } },
     orderBy: { shift: { tanggal: 'asc' } },
   });
   const mendatang = tugas.filter((t) => t.shift.tanggal >= today);
   const jadwalIds = [...new Set(tugas.map((t) => t.shift.jadwalId))];
   const shiftLain = await prisma.rondaShift.findMany({
     where: { jadwalId: { in: jadwalIds }, tanggal: { gte: today } },
-    include: { regu: true, tugas: { include: { anggota: true } } },
+    include: { regu: true, tugas: { include: { anggota: { include: { rumah: true } } } } },
     orderBy: { tanggal: 'asc' },
   });
   const myShiftIds = new Set(tugas.map((t) => t.shiftId));
