@@ -34,3 +34,11 @@ test('ringkasan bulan menampilkan status per jenis iuran', async () => {
   assert.equal(a2.per.PEMBANGUNAN, 'BELUM');
   assert.equal(a2.sisa, 30000);
 });
+
+test("komponenWajib: penghuni bisa dikecualikan dari iuran tertentu", () => {
+  const iuran = require("../src/modules/iuran/service");
+  const k = [{ kode: "KAS" }, { kode: "SAMPAH" }];
+  assert.deepEqual(iuran.komponenWajib({ kondisi: "AKTIF", komponenWajib: [] }, k).map((x) => x.kode), ["KAS", "SAMPAH"]);
+  assert.deepEqual(iuran.komponenWajib({ kondisi: "AKTIF", komponenWajib: ["KAS"] }, k).map((x) => x.kode), ["KAS"]);
+  assert.deepEqual(iuran.komponenWajib({ kondisi: "KOSONG", komponenWajib: [] }, k), []);
+});

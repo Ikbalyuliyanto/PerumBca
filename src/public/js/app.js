@@ -193,23 +193,11 @@
   });
 })();
 
-// Status rumah: "Ada penghuni" = semua iuran wajib (tercentang & terkunci).
+// Status rumah: pindah ke "Ada penghuni" = centang semua iuran (boleh dihilangkan sebagian).
 (function () {
   var sel = document.querySelector("[data-kondisi]");
   if (!sel) return;
-  var boxes = document.querySelectorAll("[data-kw]");
-  var hint = document.querySelector("[data-kw-hint]");
-  var simpan = null;
-  function apply() {
-    var aktif = sel.value === "AKTIF";
-    if (aktif) {
-      if (!simpan) simpan = Array.prototype.map.call(boxes, function (b) { return b.disabled ? false : b.checked; });
-      boxes.forEach(function (b) { b.checked = true; b.disabled = true; });
-    } else {
-      boxes.forEach(function (b, i) { if (b.disabled) b.checked = simpan ? simpan[i] : false; b.disabled = false; });
-      simpan = null;
-    }
-    if (hint) hint.textContent = aktif ? "Rumah berpenghuni wajib bayar semua iuran." : "Centang iuran yang tetap dibayar walau rumah tidak berpenghuni.";
-  }
-  sel.addEventListener("change", apply);
+  sel.addEventListener("change", function () {
+    if (sel.value === "AKTIF") document.querySelectorAll("[data-kw]").forEach(function (b) { b.checked = true; });
+  });
 })();

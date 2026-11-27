@@ -42,10 +42,15 @@ async function riwayatRumah(rumahId, db = prisma) {
   };
 }
 
-/** Komponen yang wajib dibayar rumah berdasarkan status & kebijakan. */
+/**
+ * Komponen yang wajib dibayar rumah berdasarkan status & kebijakan.
+ * AKTIF: daftar kosong = semua iuran (termasuk jenis baru); berisi = hanya itu (mis. tidak ikut sampah).
+ * Status lain: hanya komponen yang dicentang.
+ */
 function komponenWajib(status, komponen) {
-  if (status.kondisi === 'AKTIF') return komponen;
-  const wajib = new Set(status.komponenWajib || []);
+  const list = status.komponenWajib || [];
+  if (status.kondisi === 'AKTIF' && !list.length) return komponen;
+  const wajib = new Set(list);
   return komponen.filter((k) => wajib.has(k.kode));
 }
 

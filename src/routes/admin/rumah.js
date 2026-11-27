@@ -103,7 +103,13 @@ r.post('/rumah/:id/penghuni/:pid', requirePerm('rumah.kelola'), async (req, res)
 r.post('/rumah/:id/status', requirePerm('rumah.kelola'), async (req, res) => {
   const rumahId = id(req.params.id);
   const b = z.object({ kondisi: z.enum(['AKTIF', 'KOSONG', 'TIDAK_DITEMPATI', 'PIHAK_KEDUA']), berlakuMulai: z.string().refine(isPeriode, 'Periode YYYY-MM'), catatan: z.string().max(300).optional() }).parse(req.body);
-  const komponenWajib = b.kondisi === 'AKTIF' ? [] : [].concat(req.body.komponenWajib || []).map(String).slice(0, 20);
+  let komponenWajib = [].concat(req.body.komponenWajib || []).map(String).slice(0, 20);
+  if (b.kondisi === 'AKTIF') {
+    const keb = await iuran.kebijakanBerlaku(b.berlakuMulai);
+    const semua = keb ? keb.komponen.map((k) => k.kode) : [];
+    if (!komponenWajib.length) throw new AppError('Rumah berpenghuni minimal ikut satu iuran. Kalau tidak bayar sama sekali, ubah statusnya.');
+    if (semua.every((k) => komponenWajib.includes(k))) komponenWajib = []; // ikut semua
+  }
   await prisma.statusRumah.upsert({
     where: { rumahId_berlakuMulai: { rumahId, berlakuMulai: b.berlakuMulai } },
     update: { kondisi: b.kondisi, komponenWajib, catatan: b.catatan || null, createdById: req.user.id },
