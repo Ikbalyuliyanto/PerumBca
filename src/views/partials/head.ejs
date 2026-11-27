@@ -23,6 +23,7 @@
     ['pembayaran.input', '/admin/bayar', 'ti-cash', 'Bayar Iuran'],
     ['rumah.lihat', '/admin/rumah', 'ti-users', 'Data Warga'],
     ['kebijakan.lihat', '/admin/jenis-iuran', 'ti-tags', 'Jenis Iuran'],
+    ['ronda.lihat|ronda.kelola', '/admin/ronda', 'ti-calendar-event', 'Jadwal Ronda'],
     [null, 'Keuangan'],
     ['pengeluaran.lihat', '/admin/pengeluaran', 'ti-wallet', 'Pengeluaran'],
     ['ledger.lihat', '/admin/ledger', 'ti-notebook', 'Buku Kas'],
@@ -40,7 +41,7 @@
   ];
    const navItems = () => menu.filter(m => {
      if (m[0] === null) return true;
-     return m[0] === '*super' ? user.isSuperAdmin : can(m[0]);
+     return m[0] === '*super' ? user.isSuperAdmin : m[0].split('|').some(can);
    }); %>
 <body>
 <% if (staffNav) { %>

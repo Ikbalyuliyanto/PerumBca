@@ -1,0 +1,92 @@
+<%- include('../partials/head') %>
+<% const stTukar = { MENUNGGU: ['warning', 'Menunggu'], DITERIMA: ['success', 'Ditukar'], DITOLAK: ['secondary', 'Ditolak'], BATAL: ['secondary', 'Batal'] };
+   const pendek = (d) => d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); %>
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="card card-lg p-5 mb-6">
+    <div class="text-secondary small"><%= s.nama_perumahan %> · Jadwal Ronda</div>
+    <h1 class="h4 mb-0"><%= a.nama %></h1>
+  </div>
+
+  <% if (masuk.length) { %>
+  <div class="card card-lg mb-6 border-warning">
+    <div class="card-header border-bottom-0"><h5 class="mb-0"><i class="ti ti-arrows-exchange text-warning me-1"></i>Permintaan tukar untuk Anda</h5></div>
+    <ul class="list-group list-group-flush">
+      <% masuk.forEach(m => { %>
+      <li class="list-group-item px-4">
+        <div class="mb-2"><b><%= nama[m.pemintaId] %></b> ingin tukar:</div>
+        <div class="small mb-3">Dia piket <b><%= fmt(m.dariTugas.shift.tanggal) %></b><br>Anda piket <b><%= fmt(m.keShift.tanggal) %></b><br>
+          <span class="text-secondary">Jika diterima, Anda pindah ke <%= pendek(m.dariTugas.shift.tanggal) %>.<% if (!m.keAnggotaId) { %> Dikirim ke beberapa orang; yang pertama menerima yang bertukar.<% } %></span></div>
+        <div class="d-flex gap-2">
+          <form method="post" action="/ronda/<%= token %>/tukar/<%= m.id %>/terima" data-confirm="Terima tukar? Anda akan piket <%= fmt(m.dariTugas.shift.tanggal) %>."><%- include('../partials/csrf') %><button class="btn btn-success btn-sm"><i class="ti ti-check me-1"></i>Terima</button></form>
+          <% if (m.keAnggotaId) { %><form method="post" action="/ronda/<%= token %>/tukar/<%= m.id %>/tolak"><%- include('../partials/csrf') %><button class="btn btn-white btn-sm">Tolak</button></form><% } %>
+        </div>
+      </li>
+      <% }) %>
+    </ul>
+  </div>
+  <% } %>
+
+  <div class="card card-lg mb-6">
+    <div class="card-header border-bottom-0"><h5 class="mb-0">Jadwal piket saya</h5></div>
+    <ul class="list-group list-group-flush">
+      <% mendatang.forEach(t => { %>
+      <li class="list-group-item px-4 d-flex justify-content-between align-items-center gap-3">
+        <div><div class="fw-semibold"><%= fmt(t.shift.tanggal) %></div>
+          <div class="small text-secondary">Regu <%= t.shift.regu.nomor %> · bersama <%= t.shift.tugas.filter(x => x.anggotaId !== a.id).map(x => x.anggota.nama).join(', ') || '—' %></div></div>
+        <% if (shiftLain.length) { %><button type="button" class="btn btn-white btn-sm text-nowrap" data-tukar="<%= t.id %>" data-jadwal="<%= t.shift.jadwalId %>" data-tukar-label="<%= fmt(t.shift.tanggal) %>"><i class="ti ti-arrows-exchange me-1"></i>Tukar</button><% } %>
+      </li>
+      <% }) %>
+      <% if (!mendatang.length) { %><li class="list-group-item px-4 text-secondary">Tidak ada jadwal piket mendatang.</li><% } %>
+    </ul>
+  </div>
+
+  <% if (keluar.length) { %>
+  <div class="card card-lg mb-6">
+    <div class="card-header border-bottom-0"><h5 class="mb-0">Permintaan tukar saya</h5></div>
+    <ul class="list-group list-group-flush">
+      <% keluar.forEach(k => { const st = stTukar[k.status]; %>
+      <li class="list-group-item px-4 small d-flex justify-content-between align-items-center gap-3">
+        <div><%= pendek(k.dariTugas.shift.tanggal) %> ⇄ <%= pendek(k.keShift.tanggal) %> ·
+          <%= k.status === 'DITERIMA' ? 'dengan ' + nama[k.diterimaOlehId] : k.keAnggotaId ? 'ke ' + nama[k.keAnggotaId] : 'ke semua yang piket' %>
+          <% if (k.catatan) { %><div class="text-secondary"><%= k.catatan %></div><% } %></div>
+        <div class="d-flex align-items-center gap-2"><%- u.badge(st[0], st[1]) %>
+          <% if (k.status === 'MENUNGGU') { %><form method="post" action="/ronda/<%= token %>/tukar/<%= k.id %>/batal"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger p-0">Batal</button></form><% } %></div>
+      </li>
+      <% }) %>
+    </ul>
+  </div>
+  <% } %>
+
+  <div class="card card-lg mb-6">
+    <div class="card-header border-bottom-0"><h5 class="mb-0">Jadwal semua regu</h5></div>
+    <ul class="list-group list-group-flush">
+      <% [...shiftLain, ...mendatang.map(t => t.shift)].sort((x, y) => x.tanggal - y.tanggal).forEach(s => { const saya = s.tugas.some(x => x.anggotaId === a.id); %>
+      <li class="list-group-item px-4 <%= saya ? 'bg-primary-subtle' : '' %>">
+        <div class="d-flex justify-content-between"><span class="fw-semibold"><%= pendek(s.tanggal) %></span><span class="small text-secondary">Regu <%= s.regu.nomor %></span></div>
+        <div class="small"><%= s.tugas.map(x => x.anggota.nama).join(', ') %></div>
+      </li>
+      <% }) %>
+    </ul>
+  </div>
+  <p class="small text-secondary text-center">Link ini pribadi, jangan dibagikan.</p>
+</div></div>
+
+<div class="modal fade" id="tukar-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/ronda/<%= token %>/tukar">
+  <%- include('../partials/csrf') %>
+  <input type="hidden" name="dariTugasId" id="tk-dari">
+  <div class="modal-header"><div><h5 class="modal-title mb-0">Tukar jadwal</h5><div class="small text-secondary">Jadwal Anda: <span id="tk-label"></span></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body">
+    <label class="form-label">Tukar dengan malam</label>
+    <select name="keShiftId" class="form-select mb-3" id="tk-shift" required>
+      <% shiftLain.forEach(s => { %><option value="<%= s.id %>" data-jadwal="<%= s.jadwalId %>"><%= pendek(s.tanggal) %> — Regu <%= s.regu.nomor %></option><% }) %>
+    </select>
+    <label class="form-label">Kirim ke</label>
+    <select name="keAnggotaId" class="form-select" id="tk-orang">
+      <option value="">Semua yang piket malam itu (siapa cepat)</option>
+      <% shiftLain.forEach(s => s.tugas.forEach(x => { %><option value="<%= x.anggotaId %>" data-shift="<%= s.id %>"><%= x.anggota.nama %></option><% })) %>
+    </select>
+    <p class="small text-secondary mt-3 mb-0">Link persetujuan dikirim lewat WhatsApp. Jika dikirim ke semua, permintaan hilang dari yang lain setelah ada yang menerima.</p>
+  </div>
+  <div class="modal-footer"><button class="btn btn-primary"><i class="ti ti-send me-1"></i>Kirim permintaan</button></div>
+</form></div></div>
+<%- include('../partials/foot') %>

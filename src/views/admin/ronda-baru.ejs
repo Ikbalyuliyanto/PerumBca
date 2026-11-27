@@ -1,0 +1,48 @@
+<%- include('../partials/head') %>
+<%- include('../partials/page-header', { heading: 'Buat Jadwal Ronda Acak', sub: 'Tentukan rentang tanggal, sistem membagi anggota ke regu secara acak. Hasilnya masih draft dan bisa diacak ulang.', back: '/admin/ronda' }) %>
+</div>
+
+<form method="post" action="/admin/ronda/baru">
+  <%- include('../partials/csrf') %>
+  <div class="row g-6">
+    <div class="col-lg-5">
+      <div class="card card-lg">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Periode</h5></div>
+        <div class="card-body pt-0">
+          <div class="mb-3"><label class="form-label">Nama jadwal</label><input name="nama" class="form-control" maxlength="100" placeholder="mis. Ronda Feb–Apr 2027"></div>
+          <div class="row g-3 mb-3">
+            <div class="col-6"><label class="form-label">Dari tanggal</label><input type="date" name="mulai" class="form-control" required value="<%= mulai %>"></div>
+            <div class="col-6"><label class="form-label">Sampai tanggal</label><input type="date" name="selesai" class="form-control" required></div>
+          </div>
+          <div class="row g-3 mb-2">
+            <div class="col-7"><label class="form-label">Hari piket</label><select name="hari" class="form-select"><% HARI.forEach((h, i) => { %><option value="<%= i %>" <%= i === 6 ? 'selected' : '' %>><%= h %><%= i === 6 ? ' (malam Minggu)' : '' %></option><% }) %></select></div>
+            <div class="col-5"><label class="form-label">Jumlah regu</label><input type="number" name="jumlahRegu" class="form-control" min="1" max="20" value="<%= jumlahReguLalu %>" required></div>
+          </div>
+          <p class="small text-secondary mb-0">Regu bergiliran tiap minggu: Regu 1, Regu 2, … lalu kembali ke Regu 1.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card card-lg">
+        <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">Anggota yang ikut</h5>
+          <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="semua" data-check-all="anggota" checked><label class="form-check-label" for="semua">Semua</label></div>
+        </div>
+        <div class="card-body pt-0">
+          <% if (!anggota.length) { %><div class="alert alert-warning mb-0">Belum ada anggota. <a href="/admin/ronda/anggota">Tambah anggota ronda</a> dulu.</div><% } %>
+          <div class="row row-cols-1 row-cols-sm-2 g-2">
+          <% anggota.forEach(a => { %>
+            <div class="col"><label class="d-flex align-items-center gap-2 border rounded-3 px-3 py-2 mb-0">
+              <input class="form-check-input m-0" type="checkbox" name="anggota" value="<%= a.id %>" checked>
+              <span class="flex-grow-1"><%= a.nama %><% if (a.rumah) { %> <span class="text-secondary small"><%= a.rumah.kode %></span><% } %></span>
+              <% if (a.penasihat) { %><%- u.badge('info', 'Penasihat') %><% } %>
+            </label></div>
+          <% }) %>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" <%= anggota.length ? '' : 'disabled' %>><i class="ti ti-dice-5 me-1"></i>Acak jadwal</button></div>
+    </div>
+  </div>
+</form>
+<%- include('../partials/foot') %>

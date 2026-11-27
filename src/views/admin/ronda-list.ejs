@@ -1,0 +1,32 @@
+<%- include('../partials/head') %>
+<%- include('../partials/page-header', { heading: 'Jadwal Ronda', sub: 'Buat jadwal acak per 2–3 bulan. Setelah disimpan, anggota bisa tukar jadwal lewat link WA.' }) %>
+  <div class="d-flex gap-2">
+    <a href="/admin/ronda/anggota" class="btn btn-white"><i class="ti ti-users me-1"></i>Anggota (<%= nAnggota %>)</a>
+    <% if (can('ronda.kelola')) { %><a href="/admin/ronda/baru" class="btn btn-primary"><i class="ti ti-dice-5 me-1"></i>Buat jadwal acak</a><% } %>
+  </div>
+</div>
+
+<% if (menunggu) { %><div class="alert alert-info mb-6"><i class="ti ti-arrows-exchange me-1"></i><%= menunggu %> permintaan tukar jadwal sedang menunggu jawaban.</div><% } %>
+
+<div class="card card-lg">
+  <div class="table-responsive">
+    <table class="table text-nowrap mb-0 table-centered table-hover">
+      <thead><tr><th>Jadwal</th><th>Periode</th><th>Hari</th><th class="text-center">Regu</th><th class="text-center">Malam</th><th>Status</th><th class="text-end"></th></tr></thead>
+      <tbody>
+      <% list.forEach(j => { %>
+        <tr>
+          <td><a href="/admin/ronda/<%= j.id %>" class="fw-bold text-inherit"><%= j.nama %></a></td>
+          <td><%= u.tanggal(j.mulai) %> – <%= u.tanggal(j.selesai) %></td>
+          <td><%= HARI[j.hari] %></td>
+          <td class="text-center"><%= j._count.regu %></td>
+          <td class="text-center"><%= j._count.shift %></td>
+          <td><%- j.status === 'TERKUNCI' ? u.badge('success', 'Tersimpan', 'ti-lock') : u.badge('warning', 'Draft', 'ti-pencil') %></td>
+          <td class="text-end"><a href="/admin/ronda/<%= j.id %>" class="btn btn-white btn-sm">Buka</a></td>
+        </tr>
+      <% }) %>
+      <% if (!list.length) { %><tr><td colspan="7" class="text-center text-secondary py-8">Belum ada jadwal. <% if (!nAnggota) { %>Isi <a href="/admin/ronda/anggota">anggota ronda</a> dulu.<% } %></td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/foot') %>

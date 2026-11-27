@@ -1,15 +1,17 @@
 /* Subset Tabler Icons (MIT). Dibuat oleh scripts/icons-subset.js */
-@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/tabler-subset.otf?v=mwyp3lf7") format("opentype")}
+@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/tabler-subset.otf?v=mwyq1oxh") format("opentype")}
 .ti{font-family:"tabler-icons" !important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .ti-alert-circle:before{content:"\ea05"}
 .ti-alert-triangle:before{content:"\ea06"}
 .ti-arrow-down-circle:before{content:"\ea11"}
 .ti-arrow-left:before{content:"\ea19"}
 .ti-arrow-up-circle:before{content:"\ea20"}
+.ti-arrows-exchange:before{content:"\f1f4"}
 .ti-ban:before{content:"\ea2e"}
 .ti-bell:before{content:"\ea35"}
 .ti-brand-whatsapp:before{content:"\ec74"}
 .ti-building-bank:before{content:"\ebe2"}
+.ti-calendar-event:before{content:"\ea52"}
 .ti-cash:before{content:"\ea55"}
 .ti-chart-bar:before{content:"\ea59"}
 .ti-check:before{content:"\ea5e"}
@@ -23,8 +25,10 @@
 .ti-circle-x:before{content:"\ea6a"}
 .ti-clipboard-check:before{content:"\ea6c"}
 .ti-clock:before{content:"\ea70"}
+.ti-copy:before{content:"\ea7a"}
 .ti-credit-card:before{content:"\ea84"}
 .ti-device-floppy:before{content:"\eb62"}
+.ti-dice-5:before{content:"\f08f"}
 .ti-download:before{content:"\ea96"}
 .ti-external-link:before{content:"\ea99"}
 .ti-file-invoice:before{content:"\eb67"}
@@ -40,12 +44,15 @@
 .ti-layout-dashboard:before{content:"\f02c"}
 .ti-layout-sidebar-left-collapse:before{content:"\f004"}
 .ti-layout-sidebar-left-expand:before{content:"\f005"}
+.ti-lock:before{content:"\eae2"}
+.ti-lock-open:before{content:"\eae1"}
 .ti-logout:before{content:"\eba8"}
 .ti-menu-2:before{content:"\ec42"}
 .ti-minus:before{content:"\eaf2"}
 .ti-moneybag:before{content:"\f506"}
 .ti-moon-stars:before{content:"\ece7"}
 .ti-notebook:before{content:"\eb96"}
+.ti-pencil:before{content:"\eb04"}
 .ti-plus:before{content:"\eb0b"}
 .ti-printer:before{content:"\eb0e"}
 .ti-receipt:before{content:"\edfd"}
@@ -55,6 +62,7 @@
 .ti-shield-lock:before{content:"\ed58"}
 .ti-sun:before{content:"\eb30"}
 .ti-tags:before{content:"\ef86"}
+.ti-trash:before{content:"\eb41"}
 .ti-upload:before{content:"\eb47"}
 .ti-user-cog:before{content:"\f9d4"}
 .ti-user-plus:before{content:"\eb4b"}

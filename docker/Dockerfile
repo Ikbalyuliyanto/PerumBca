@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci --omit=dev --no-audit --no-fund && npx prisma generate && npm cache clean --force
 COPY src ./src
+COPY scripts ./scripts
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /app/storage/uploads /app/storage/wa-auth && chown -R node:node /app/storage
 USER node

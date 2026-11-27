@@ -83,6 +83,7 @@ function createApp() {
 
   app.use(require('./routes/auth'));
   app.use(require('./routes/warga'));
+  app.use(require('./routes/ronda'));
   app.use('/admin', require('./routes/admin'));
   app.use(require('./routes/files'));
 

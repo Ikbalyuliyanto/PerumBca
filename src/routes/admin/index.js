@@ -40,6 +40,7 @@ r.use(require('./bayar'));
 r.use(require('./rumah'));
 r.use(require('./iuran'));
 r.use(require('./keuangan'));
+r.use(require('./ronda'));
 r.use(require('./sistem'));
 
 module.exports = r;

@@ -234,3 +234,31 @@
     tgt.addEventListener('change', sync); sync();
   }
 })();
+
+// Halaman ronda pribadi: pop-up tukar jadwal; daftar orang mengikuti malam yang dipilih.
+(function () {
+  var modalEl = document.getElementById('tukar-modal');
+  if (!modalEl || !window.bootstrap) return;
+  var modal = new bootstrap.Modal(modalEl);
+  var shift = document.getElementById('tk-shift');
+  var orang = document.getElementById('tk-orang');
+  var sync = function () {
+    Array.prototype.forEach.call(orang.options, function (o) {
+      var s = o.getAttribute('data-shift');
+      o.hidden = s !== null && s !== shift.value;
+      o.disabled = o.hidden;
+    });
+    if (orang.selectedOptions[0] && orang.selectedOptions[0].disabled) orang.value = '';
+  };
+  shift.addEventListener('change', sync);
+  document.querySelectorAll('[data-tukar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.getElementById('tk-dari').value = b.getAttribute('data-tukar');
+      document.getElementById('tk-label').textContent = b.getAttribute('data-tukar-label');
+      var jd = b.getAttribute('data-jadwal'), first = null;
+      Array.prototype.forEach.call(shift.options, function (o) { var ok = o.getAttribute('data-jadwal') === jd; o.hidden = !ok; o.disabled = !ok; if (ok && !first) first = o; });
+      if (first) shift.value = first.value;
+      sync(); modal.show();
+    });
+  });
+})();

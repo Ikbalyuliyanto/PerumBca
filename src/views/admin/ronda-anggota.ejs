@@ -1,0 +1,61 @@
+<%- include('../partials/head') %>
+<% const kelola = can('ronda.kelola'); %>
+<%- include('../partials/page-header', { heading: 'Anggota Ronda', sub: 'Nomor WA kosong → memakai nomor penghuni rumah yang dipilih. Penasihat tidak ikut piket.', back: '/admin/ronda' }) %>
+  <% if (kelola) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#m-baru"><i class="ti ti-user-plus me-1"></i>Tambah anggota</button><% } %>
+</div>
+
+<div class="card card-lg">
+  <div class="table-responsive">
+    <table class="table text-nowrap mb-0 table-centered table-hover">
+      <thead><tr><th>Nama</th><th>Rumah</th><th>WA</th><th>Peran</th><th>Status</th><th class="text-end"></th></tr></thead>
+      <tbody>
+      <% list.forEach(a => { %>
+        <tr class="<%= a.aktif ? '' : 'opacity-50' %>">
+          <td class="fw-semibold"><%= a.nama %></td>
+          <td><%= a.rumah ? a.rumah.kode : '—' %></td>
+          <td><%= a.noWa || '—' %></td>
+          <td><%- a.penasihat ? u.badge('info', 'Penasihat') : u.badge('secondary', 'Piket') %></td>
+          <td><%- a.aktif ? u.badge('success', 'Aktif') : u.badge('secondary', 'Nonaktif') %></td>
+          <td class="text-end">
+            <button type="button" class="btn btn-white btn-sm" data-copy="<%= a.url %>" title="Salin link pribadi"><i class="ti ti-copy"></i> Link</button>
+            <% if (kelola) { %><button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#m-<%= a.id %>">Ubah</button><% } %>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!list.length) { %><tr><td colspan="6" class="text-center text-secondary py-8">Belum ada anggota ronda.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (kelola) { %>
+<% const form = (a) => { %>
+  <%- include('../partials/csrf') %>
+  <div class="mb-3"><label class="form-label">Nama</label><input name="nama" class="form-control" required maxlength="100" value="<%= a ? a.nama : '' %>" placeholder="Bpk. ..."></div>
+  <div class="row g-3 mb-3">
+    <div class="col-6"><label class="form-label">Rumah</label><select name="rumahId" class="form-select"><option value="">—</option><% rumah.forEach(x => { %><option value="<%= x.id %>" <%= a && a.rumahId === x.id ? 'selected' : '' %>><%= x.kode %></option><% }) %></select></div>
+    <div class="col-6"><label class="form-label">No. WA</label><input name="noWa" class="form-control" maxlength="20" value="<%= a && a.noWa ? a.noWa : '' %>" placeholder="08…"></div>
+  </div>
+  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="penasihat" value="1" id="p-<%= a ? a.id : 'baru' %>" <%= a && a.penasihat ? 'checked' : '' %>><label class="form-check-label" for="p-<%= a ? a.id : 'baru' %>">Penasihat regu (tidak ikut piket)</label></div>
+  <% if (a) { %><div class="form-check"><input class="form-check-input" type="checkbox" name="aktif" value="1" id="ak-<%= a.id %>" <%= a.aktif ? 'checked' : '' %>><label class="form-check-label" for="ak-<%= a.id %>">Aktif</label></div><% } %>
+<% } %>
+<div class="modal fade" id="m-baru" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/ronda/anggota">
+  <div class="modal-header"><h5 class="modal-title">Tambah anggota ronda</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body"><% form(null) %></div>
+  <div class="modal-footer"><button class="btn btn-primary">Simpan</button></div>
+</form></div></div>
+<% list.forEach(a => { %>
+<div class="modal fade" id="m-<%= a.id %>" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form method="post" action="/admin/ronda/anggota/<%= a.id %>">
+    <div class="modal-header"><h5 class="modal-title">Ubah <%= a.nama %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+    <div class="modal-body"><% form(a) %></div>
+    <div class="modal-footer justify-content-between">
+      <button class="btn btn-link text-danger btn-sm" form="cabut-<%= a.id %>">Cabut link lama</button>
+      <button class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+  <form id="cabut-<%= a.id %>" method="post" action="/admin/ronda/anggota/<%= a.id %>/cabut-link" data-confirm="Link lama <%= a.nama %> tidak bisa dipakai lagi. Lanjut?"><%- include('../partials/csrf') %></form>
+</div></div></div>
+<% }) %>
+<% } %>
+<%- include('../partials/foot') %>

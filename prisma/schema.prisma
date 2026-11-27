@@ -108,6 +108,7 @@ model Rumah {
   blok         Blok                 @relation(fields: [blokId], references: [id])
   penghunian   Penghunian[]
   status       StatusRumah[]
+  ronda        RondaAnggota[]
   tagihan      Tagihan[]
   pembayaran   Pembayaran[]
   pengajuan    PengajuanPerubahan[]
@@ -433,4 +434,101 @@ model Pengaturan {
 model Counter {
   key   String @id
   value Int    @default(0)
+}
+
+// ── Ronda ──
+model RondaAnggota {
+  id         Int                @id @default(autoincrement())
+  nama       String
+  rumahId    Int?
+  noWa       String?
+  penasihat  Boolean            @default(false) // tidak ikut piket, satu per regu
+  aktif      Boolean            @default(true)
+  tokenVersi Int                @default(1) // naikkan untuk mencabut link pribadi
+  catatan    String?
+  createdAt  DateTime           @default(now())
+  rumah      Rumah?             @relation(fields: [rumahId], references: [id])
+  regu       RondaReguAnggota[]
+  tugas      RondaTugas[]
+}
+
+model RondaJadwal {
+  id         Int          @id @default(autoincrement())
+  nama       String
+  mulai      DateTime     @db.Date
+  selesai    DateTime     @db.Date
+  hari       Int // 0=Minggu … 6=Sabtu
+  jumlahRegu Int
+  status     String       @default("DRAFT") // DRAFT | TERKUNCI
+  createdById Int?
+  createdAt  DateTime     @default(now())
+  terkunciAt DateTime?
+  regu       RondaRegu[]
+  shift      RondaShift[]
+}
+
+model RondaRegu {
+  id       Int                @id @default(autoincrement())
+  jadwalId Int
+  nomor    Int
+  jadwal   RondaJadwal        @relation(fields: [jadwalId], references: [id], onDelete: Cascade)
+  anggota  RondaReguAnggota[]
+  shift    RondaShift[]
+
+  @@unique([jadwalId, nomor])
+}
+
+model RondaReguAnggota {
+  id        Int          @id @default(autoincrement())
+  reguId    Int
+  anggotaId Int
+  peran     String // KETUA | ANGGOTA | PENASIHAT
+  urutan    Int          @default(0)
+  regu      RondaRegu    @relation(fields: [reguId], references: [id], onDelete: Cascade)
+  anggota   RondaAnggota @relation(fields: [anggotaId], references: [id])
+
+  @@unique([reguId, anggotaId])
+}
+
+model RondaShift {
+  id       Int          @id @default(autoincrement())
+  jadwalId Int
+  reguId   Int
+  tanggal  DateTime     @db.Date
+  jadwal   RondaJadwal  @relation(fields: [jadwalId], references: [id], onDelete: Cascade)
+  regu     RondaRegu    @relation(fields: [reguId], references: [id], onDelete: Cascade)
+  tugas    RondaTugas[]
+  tukarKe  RondaTukar[]
+
+  @@unique([jadwalId, tanggal])
+}
+
+// Satu orang pada satu malam. Tukar jadwal menukar anggotaId dua baris ini.
+model RondaTugas {
+  id            Int          @id @default(autoincrement())
+  shiftId       Int
+  anggotaId     Int
+  asalAnggotaId Int? // pemilik awal (untuk penanda "tukar")
+  shift         RondaShift   @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  anggota       RondaAnggota @relation(fields: [anggotaId], references: [id])
+  tukarDari     RondaTukar[]
+
+  @@unique([shiftId, anggotaId])
+}
+
+model RondaTukar {
+  id             Int        @id @default(autoincrement())
+  dariTugasId    Int
+  keShiftId      Int
+  keAnggotaId    Int? // null = siapa saja yang piket di malam tujuan
+  pemintaId      Int
+  status         String     @default("MENUNGGU") // MENUNGGU | DITERIMA | DITOLAK | BATAL
+  diterimaOlehId Int?
+  catatan        String?
+  createdAt      DateTime   @default(now())
+  selesaiAt      DateTime?
+  dariTugas      RondaTugas @relation(fields: [dariTugasId], references: [id], onDelete: Cascade)
+  keShift        RondaShift @relation(fields: [keShiftId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }

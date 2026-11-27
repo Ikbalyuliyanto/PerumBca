@@ -22,6 +22,8 @@ const PERMISSIONS = [
   ['pengeluaran.setujui', 'Setujui/tolak pengeluaran', 'Keuangan'],
   ['pengeluaran.bayar', 'Catat pembayaran pengeluaran', 'Keuangan'],
   ['laporan.lihat', 'Lihat laporan', 'Laporan'],
+  ['ronda.lihat', 'Lihat jadwal ronda', 'Ronda'],
+  ['ronda.kelola', 'Buat, acak & simpan jadwal ronda', 'Ronda'],
   ['wa.kelola', 'Kelola notifikasi WhatsApp', 'Sistem'],
   ['user.kelola', 'Kelola akun pengguna', 'Sistem'],
   ['audit.lihat', 'Lihat audit log', 'Sistem'],
@@ -32,6 +34,7 @@ const ROLES = {
   ADMIN: { nama: 'Admin Pengurus', perms: ['dashboard.lihat', 'rumah.lihat', 'rumah.kelola', 'pengajuan.putuskan', 'impor.kelola', 'kebijakan.lihat', 'kebijakan.kelola', 'tagihan.lihat', 'pembayaran.lihat', 'laporan.lihat', 'wa.kelola'] },
   BENDAHARA: { nama: 'Bendahara', perms: ['dashboard.lihat', 'rumah.lihat', 'kebijakan.lihat', 'tagihan.lihat', 'tagihan.generate', 'pembayaran.lihat', 'pembayaran.input', 'pembayaran.verifikasi', 'ledger.lihat', 'ledger.saldo_awal', 'pengeluaran.lihat', 'pengeluaran.ajukan', 'pengeluaran.bayar', 'laporan.lihat', 'wa.kelola'] },
   KETUA_RT: { nama: 'Ketua RT', perms: ['dashboard.lihat', 'rumah.lihat', 'pengajuan.putuskan', 'kebijakan.lihat', 'tagihan.lihat', 'pembayaran.lihat', 'ledger.lihat', 'pengeluaran.lihat', 'pengeluaran.setujui', 'laporan.lihat'] },
+  SEKRETARIS: { nama: 'Sekretaris', perms: ['dashboard.lihat', 'rumah.lihat', 'ronda.lihat', 'ronda.kelola', 'wa.kelola'] },
   WARGA: { nama: 'Warga', perms: [] },
 };
 module.exports = { PERMISSIONS, ROLES };
