@@ -56,12 +56,14 @@
         <form method="post" action="/admin/rumah/<%= rumah.id %>/status">
           <%- include('../partials/csrf') %>
           <div class="row g-3 mb-3">
-            <div class="col-7"><label class="form-label">Status</label><select name="kondisi" class="form-select"><% Object.entries(u.KONDISI).forEach(([k, v]) => { %><option value="<%= k %>" <%= statusKini.kondisi === k ? 'selected' : '' %>><%= v[1] %></option><% }) %></select></div>
+            <div class="col-7"><label class="form-label">Status</label><select name="kondisi" class="form-select" data-kondisi><% Object.entries(u.KONDISI).forEach(([k, v]) => { %><option value="<%= k %>" <%= statusKini.kondisi === k ? 'selected' : '' %>><%= v[1] %></option><% }) %></select></div>
             <div class="col-5"><label class="form-label">Mulai bulan</label><input type="month" name="berlakuMulai" value="<%= u.periodeNow() %>" class="form-control" required></div>
           </div>
           <div class="mb-4">
-            <div class="form-label">Jika bukan "Ada penghuni", iuran yang tetap dibayar:</div>
-            <% komp.forEach(k => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="komponenWajib" value="<%= k.kode %>" id="kw-<%= k.kode %>" <%= (statusKini.komponenWajib || []).includes(k.kode) ? 'checked' : '' %>><label class="form-check-label" for="kw-<%= k.kode %>"><%= k.nama %></label></div><% }) %>
+            <% const aktif = statusKini.kondisi === 'AKTIF'; %>
+            <div class="form-label">Iuran yang wajib dibayar:</div>
+            <% komp.forEach(k => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="komponenWajib" value="<%= k.kode %>" id="kw-<%= k.kode %>" data-kw <%= aktif || (statusKini.komponenWajib || []).includes(k.kode) ? 'checked' : '' %> <%= aktif ? 'disabled' : '' %>><label class="form-check-label" for="kw-<%= k.kode %>"><%= k.nama %></label></div><% }) %>
+            <div class="form-text" data-kw-hint><%= aktif ? 'Rumah berpenghuni wajib bayar semua iuran.' : 'Centang iuran yang tetap dibayar walau rumah tidak berpenghuni.' %></div>
           </div>
           <button class="btn btn-white btn-sm">Simpan status</button>
         </form>
