@@ -201,3 +201,36 @@
     if (sel.value === "AKTIF") document.querySelectorAll("[data-kw]").forEach(function (b) { b.checked = true; });
   });
 })();
+
+// Halaman WhatsApp: pantau koneksi & tampilkan QR; pilihan penerima pesan.
+(function () {
+  var card = document.getElementById('wa-card');
+  if (card) {
+    var img = document.querySelector('#wa-qr img');
+    var last = card.getAttribute('data-state');
+    var tick = function () {
+      fetch('/admin/wa/status.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (s) {
+        document.getElementById('wa-info').textContent = s.info;
+        document.getElementById('wa-qr').classList.toggle('d-none', !s.qr);
+        document.getElementById('wa-icon').classList.toggle('d-none', !!s.qr);
+        if (s.qr && img.getAttribute('src') !== s.qr) img.setAttribute('src', s.qr);
+        document.getElementById('wa-on').classList.toggle('d-none', s.state !== 'OFF');
+        document.getElementById('wa-off').classList.toggle('d-none', s.state === 'OFF');
+        if (s.state !== last && (s.state === 'OPEN' || s.state === 'OFF')) { location.reload(); return; }
+        last = s.state;
+      }).catch(function () {}).then(function () { if (last !== 'OPEN' && last !== 'OFF') setTimeout(tick, 2500); });
+    };
+    if (last !== 'OPEN' && last !== 'OFF') tick();
+  }
+  var tgt = document.querySelector('[data-wa-target]');
+  if (tgt) {
+    var sync = function () {
+      document.querySelectorAll('[data-wa-for]').forEach(function (el) {
+        var on = el.getAttribute('data-wa-for') === tgt.value;
+        el.classList.toggle('d-none', !on);
+        el.querySelectorAll('select').forEach(function (s) { s.disabled = !on; });
+      });
+    };
+    tgt.addEventListener('change', sync); sync();
+  }
+})();

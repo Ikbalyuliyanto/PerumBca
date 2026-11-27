@@ -1,6 +1,6 @@
 'use strict';
-// Antrean WhatsApp dengan retry. Provider: "none" (pesan tetap antre & bisa dikirim
-// manual via tautan wa.me) atau "baileys" (otomatis).
+// Antrean WhatsApp dengan retry. Bila WhatsApp tertaut (Baileys, scan QR di Admin → WhatsApp)
+// pesan terkirim otomatis; bila belum, pesan tetap antre & bisa dikirim manual via wa.me.
 const prisma = require('../../lib/prisma');
 const config = require('../../config');
 const settings = require('../../lib/settings');
@@ -9,19 +9,15 @@ const link = require('../warga/link');
 const { tunggakanRumah } = require('../iuran/service');
 
 const MAX_TRY = 5;
-let provider = null;
+const provider = require("./baileys");
 
+/** Saat start: sambung otomatis bila sesi tersimpan (pernah scan) atau WA_PROVIDER=baileys. */
 async function initProvider() {
-  if (config.WA_PROVIDER === 'baileys') {
-    provider = require('./baileys');
-    await provider.start();
-  }
+  if (config.WA_PROVIDER === "baileys" || provider.punyaSesi()) await provider.start();
 }
-
-function status() {
-  if (!provider) return { provider: config.WA_PROVIDER, connected: false, info: config.WA_PROVIDER === 'none' ? 'Mode manual: kirim lewat tautan wa.me' : 'Belum aktif' };
-  return { provider: config.WA_PROVIDER, ...provider.status() };
-}
+const hubungkan = () => provider.start();
+const putuskan = () => provider.logout();
+const status = () => provider.status();
 
 /** Masukkan pesan ke antrean. refKey mencegah pesan ganda (mis. "tagihan:12:2026-12"). */
 async function enqueue({ tujuan, jenis, isi, rumahId = null, refKey = null }) {
@@ -73,8 +69,14 @@ async function antreKonfirmasi(pembayaranId) {
 }
 
 /** Proses antrean (dipanggil job tiap menit). */
+let sibuk = false;
 async function prosesAntrean(limit = 10) {
-  if (!provider || !provider.status().connected) return { sent: 0, skipped: true };
+  if (!provider.status().connected || sibuk) return { sent: 0, skipped: true };
+  sibuk = true;
+  try { return await kirimAntrean(limit); } finally { sibuk = false; }
+}
+
+async function kirimAntrean(limit) {
   const list = await prisma.waPesan.findMany({ where: { status: 'ANTRI', nextRetryAt: { lte: new Date() } }, orderBy: { id: 'asc' }, take: limit });
   let sent = 0;
   for (const m of list) {
@@ -94,6 +96,32 @@ async function prosesAntrean(limit = 10) {
   return { sent };
 }
 
+/**
+ * Antrekan pesan bebas ke warga. target: semua | nunggak | blok | rumah.
+ * Variabel isi: {nama} {rumah} {tunggakan} {link}. Rumah tanpa nomor WA dilewati.
+ */
+async function kirimKeWarga({ target, blokId, rumahId, isi }) {
+  const where = { aktif: true };
+  if (target === "blok") where.blokId = Number(blokId) || 0;
+  if (target === "rumah") where.id = Number(rumahId) || 0;
+  const rumah = await prisma.rumah.findMany({ where, include: { penghunian: { where: { selesai: null }, take: 1, orderBy: { mulai: "desc" } } } });
+  let tung = null;
+  if (target === "nunggak" || isi.includes("{tunggakan}")) {
+    const rows = await prisma.$queryRaw`SELECT "rumahId", SUM(total - terbayar)::int AS sisa FROM "Tagihan" WHERE status IN ('BELUM','SEBAGIAN') GROUP BY "rumahId"`;
+    tung = new Map(rows.map((r) => [r.rumahId, r.sisa]));
+  }
+  const batch = Date.now().toString(36);
+  let antre = 0, tanpaWa = 0;
+  for (const r of rumah) {
+    if (target === "nunggak" && !tung.get(r.id)) continue;
+    const ph = r.penghunian[0];
+    if (!ph?.noWa) { tanpaWa++; continue; }
+    const teks = settings.render(isi, { nama: ph.nama || "Bapak/Ibu", rumah: r.kode, tunggakan: rupiah(tung?.get(r.id) || 0), link: link.urlFor(r) });
+    if (await enqueue({ tujuan: ph.noWa, jenis: "PENGUMUMAN", isi: teks, rumahId: r.id, refKey: `umum:${batch}:${r.id}` })) antre++;
+  }
+  return { antre, tanpaWa };
+}
+
 const waMeUrl = (m) => `https://wa.me/${m.tujuan}?text=${encodeURIComponent(m.isi)}`;
 
-module.exports = { initProvider, status, enqueue, antreTagihan, antrePengingat, antreKonfirmasi, prosesAntrean, waMeUrl };
+module.exports = { initProvider, hubungkan, putuskan, status, kirimKeWarga, enqueue, antreTagihan, antrePengingat, antreKonfirmasi, prosesAntrean, waMeUrl };

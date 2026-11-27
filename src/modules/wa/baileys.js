@@ -1,47 +1,76 @@
 'use strict';
-// Provider Baileys (opsional). Aktif bila WA_PROVIDER=baileys.
-// Scan QR dari halaman Admin → WhatsApp, atau dari log container.
+// Provider Baileys (gratis, tanpa browser). Dinyalakan dari Admin → WhatsApp (scan QR di halaman),
+// atau otomatis saat start bila sesi tersimpan / WA_PROVIDER=baileys.
+const fs = require('fs');
 const path = require('path');
 const config = require('../../config');
 
+const AUTH = path.resolve(config.WA_AUTH_DIR);
 let sock = null;
-let connected = false;
+let state = 'OFF'; // OFF | CONNECTING | QR | OPEN
 let lastQr = null;
-let info = 'Memulai…';
+let info = 'Belum terhubung';
+let nomor = null;
+let wantOn = false;
+let retryTimer = null;
+
+const punyaSesi = () => fs.existsSync(path.join(AUTH, 'creds.json'));
 
 async function start() {
+  if (sock && state !== 'OFF') return;
+  wantOn = true;
   let baileys;
   try { baileys = require('baileys'); } catch { info = 'Paket baileys tidak terpasang'; return; }
   const makeWASocket = baileys.default || baileys.makeWASocket;
   const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
-  const { state, saveCreds } = await useMultiFileAuthState(path.resolve(config.WA_AUTH_DIR));
+  fs.mkdirSync(AUTH, { recursive: true });
+  const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH);
   let version;
   try { ({ version } = await fetchLatestBaileysVersion()); } catch { /* pakai default */ }
   const silent = { level: 'silent', child() { return this; }, trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {} };
-  sock = makeWASocket({ auth: state, version, logger: silent, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false });
-  sock.ev.on('creds.update', saveCreds);
-  sock.ev.on('connection.update', (u) => {
-    if (u.qr) {
-      lastQr = u.qr; info = 'Menunggu scan QR';
-      try { require('qrcode-terminal').generate(u.qr, { small: true }); } catch { console.log('[wa] QR:', u.qr); }
+  state = 'CONNECTING'; info = 'Menyambung…';
+  const s = makeWASocket({ auth, version, logger: silent, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, browser: ['Iuran Perumahan', 'Chrome', '1.0'] });
+  sock = s;
+  s.ev.on('creds.update', saveCreds);
+  s.ev.on('connection.update', (u) => {
+    if (sock !== s) return; // socket lama
+    if (u.qr) { lastQr = u.qr; state = 'QR'; info = 'Scan QR dari HP: WhatsApp → Perangkat tertaut → Tautkan perangkat'; }
+    if (u.connection === 'open') {
+      state = 'OPEN'; lastQr = null; nomor = s.user?.id?.split(':')[0] || null;
+      info = `Terhubung sebagai ${nomor || '?'}`; console.log('[wa]', info);
     }
-    if (u.connection === 'open') { connected = true; lastQr = null; info = `Terhubung sebagai ${sock.user?.id?.split(':')[0] || '?'}`; console.log('[wa]', info); }
     if (u.connection === 'close') {
-      connected = false;
+      sock = null; lastQr = null;
       const code = u.lastDisconnect?.error?.output?.statusCode;
-      if (code === DisconnectReason.loggedOut) { info = 'Logout — hapus folder auth lalu scan ulang'; return; }
-      info = `Terputus (${code ?? '?'}), menyambung ulang…`;
-      setTimeout(() => start().catch((e) => console.error('[wa] restart gagal', e)), 5000);
+      if (code === DisconnectReason.loggedOut) {
+        state = 'OFF'; nomor = null; info = 'Sesi WhatsApp dilepas dari HP. Klik Hubungkan untuk scan ulang.';
+        fs.rmSync(AUTH, { recursive: true, force: true });
+        return;
+      }
+      if (!wantOn) { state = 'OFF'; info = 'Belum terhubung'; return; }
+      state = 'CONNECTING'; info = `Terputus (${code ?? '?'}), menyambung ulang…`;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => start().catch((e) => console.error('[wa] restart gagal', e.message)), 5000);
     }
   });
 }
 
+/** Putuskan & hapus sesi (perlu scan ulang). */
+async function logout() {
+  wantOn = false; clearTimeout(retryTimer);
+  const s = sock; sock = null;
+  try { if (s) await s.logout(); } catch { /* abaikan */ }
+  try { s?.end?.(); } catch { /* abaikan */ }
+  fs.rmSync(AUTH, { recursive: true, force: true });
+  state = 'OFF'; lastQr = null; nomor = null; info = 'Belum terhubung';
+}
+
 async function send(no, text) {
-  if (!sock || !connected) throw new Error('WhatsApp belum terhubung');
+  if (!sock || state !== 'OPEN') throw new Error('WhatsApp belum terhubung');
   const jid = `${no}@s.whatsapp.net`;
   const [r] = await sock.onWhatsApp(jid);
   if (!r?.exists) throw new Error('Nomor tidak terdaftar di WhatsApp');
   await sock.sendMessage(r.jid, { text });
 }
 
-module.exports = { start, send, status: () => ({ connected, info, qr: lastQr }) };
+module.exports = { start, logout, send, punyaSesi, status: () => ({ state, connected: state === 'OPEN', info, qr: lastQr, nomor }) };

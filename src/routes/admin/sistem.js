@@ -118,7 +118,41 @@ r.get('/audit', requirePerm('audit.lihat'), async (req, res) => {
 // ── WhatsApp ──
 r.get('/wa', requirePerm('wa.kelola'), async (req, res) => {
   const list = await prisma.waPesan.findMany({ where: req.query.status ? { status: req.query.status } : {}, orderBy: { id: 'desc' }, take: 200 });
-  res.render('admin/wa', { title: 'WhatsApp', list, st: wa.status(), waMeUrl: wa.waMeUrl });
+  const [bloks, rumah] = await Promise.all([
+    prisma.blok.findMany({ orderBy: { kode: 'asc' } }),
+    prisma.rumah.findMany({ where: { aktif: true }, select: { id: true, kode: true }, orderBy: [{ blokId: 'asc' }, { nomor: 'asc' }] }),
+  ]);
+  res.render('admin/wa', { title: 'WhatsApp', list, st: wa.status(), waMeUrl: wa.waMeUrl, bloks, rumah });
+});
+
+// Status koneksi + QR (dipanggil berkala oleh halaman).
+r.get("/wa/status.json", requirePerm("wa.kelola"), async (req, res) => {
+  const st = wa.status();
+  let qr = null;
+  if (st.qr) qr = await require("qrcode").toDataURL(st.qr, { margin: 1, width: 264 });
+  res.set("Cache-Control", "no-store").json({ state: st.state, connected: st.connected, info: st.info, qr });
+});
+
+r.post("/wa/hubungkan", requirePerm("wa.kelola"), async (req, res) => {
+  await wa.hubungkan();
+  await audit(req, "WA_HUBUNGKAN", "WaPesan", null, {});
+  res.redirect("/admin/wa");
+});
+
+r.post("/wa/putuskan", requirePerm("wa.kelola"), async (req, res) => {
+  await wa.putuskan();
+  await audit(req, "WA_PUTUSKAN", "WaPesan", null, {});
+  req.flash("success", "WhatsApp diputuskan. Sesi dihapus.");
+  res.redirect("/admin/wa");
+});
+
+r.post("/wa/kirim", requirePerm("wa.kelola"), async (req, res) => {
+  const b = z.object({ target: z.enum(["semua", "nunggak", "blok", "rumah"]), blokId: z.string().optional(), rumahId: z.string().optional(), isi: z.string().trim().min(1, "Isi pesan kosong").max(1500) }).parse(req.body);
+  const out = await wa.kirimKeWarga(b);
+  await audit(req, "WA_KIRIM", "WaPesan", null, { target: b.target, blokId: b.blokId, rumahId: b.rumahId, ...out });
+  wa.prosesAntrean(50).catch(() => {});
+  req.flash(out.antre ? "success" : "info", `${out.antre} pesan diantrekan${out.tanpaWa ? `, ${out.tanpaWa} rumah dilewati (belum ada nomor WA)` : ""}.`);
+  res.redirect("/admin/wa");
 });
 
 r.post('/wa/pengingat', requirePerm('wa.kelola'), async (req, res) => {

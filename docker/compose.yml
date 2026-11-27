@@ -14,7 +14,7 @@ services:
     ports: ["${APP_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000"]
     volumes:
       - ./storage:/app/storage
-    mem_limit: 320m
+    mem_limit: 448m
     networks: [backend]
     # Contoh label Traefik (aktifkan bila Traefik sudah terpasang):
     # labels:

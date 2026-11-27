@@ -1,13 +1,44 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'WhatsApp', sub: st.provider === 'none' ? 'Mode manual: pesan masuk antrean, kirim lewat tombol wa.me lalu tandai terkirim.' : st.info }) %>
-  <form method="post" action="/admin/wa/pengingat" data-confirm="Antrekan pengingat ke semua rumah yang menunggak?"><%- include('../partials/csrf') %><button class="btn btn-primary"><i class="ti ti-bell me-1"></i>Kirim pengingat tunggakan</button></form>
+<%- include('../partials/page-header', { heading: 'WhatsApp', sub: 'Tautkan WhatsApp pengurus sekali (scan QR), lalu pesan ke warga terkirim otomatis.' }) %>
 </div>
-<div class="row row-cols-1 row-cols-md-3 g-4 mb-6">
-  <div class="col"><%- include('../partials/stat', { icon: 'ti-brand-whatsapp', color: st.connected ? 'success' : 'warning', label: 'Status', value: st.connected ? 'Terhubung' : (st.provider === 'none' ? 'Manual' : 'Belum terhubung') }) %></div>
-  <div class="col"><%- include('../partials/stat', { icon: 'ti-clock', color: 'info', label: 'Antre', value: list.filter(m => m.status === 'ANTRI').length }) %></div>
-  <div class="col"><%- include('../partials/stat', { icon: 'ti-alert-triangle', color: 'danger', label: 'Gagal', value: list.filter(m => m.status === 'GAGAL').length }) %></div>
+<div class="row g-6 mb-6">
+  <div class="col-lg-5">
+    <div class="card card-lg h-100" id="wa-card" data-state="<%= st.state %>">
+      <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center"><h5 class="mb-0">Koneksi</h5><span id="wa-badge"><%- st.connected ? u.badge('success', 'Terhubung', 'ti-circle-check') : st.state === 'OFF' ? u.badge('secondary', 'Belum terhubung') : u.badge('warning', 'Menunggu', 'ti-clock') %></span></div>
+      <div class="card-body pt-0 text-center">
+        <div id="wa-qr" class="mb-3 <%= st.state === 'QR' ? '' : 'd-none' %>"><img alt="QR WhatsApp" width="264" height="264" class="rounded border bg-white p-1"></div>
+        <div id="wa-icon" class="icon-shape icon-xl rounded-circle mx-auto mb-3 <%= st.connected ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary' %> <%= st.state === 'QR' ? 'd-none' : '' %>"><i class="ti ti-brand-whatsapp fs-1"></i></div>
+        <p id="wa-info" class="mb-4"><%= st.info %></p>
+        <form method="post" action="/admin/wa/hubungkan" id="wa-on" class="<%= st.state === 'OFF' ? '' : 'd-none' %>"><%- include('../partials/csrf') %><button class="btn btn-success"><i class="ti ti-brand-whatsapp me-1"></i>Hubungkan WhatsApp</button></form>
+        <form method="post" action="/admin/wa/putuskan" id="wa-off" class="<%= st.state === 'OFF' ? 'd-none' : '' %>" data-confirm="Putuskan WhatsApp? Perlu scan QR lagi untuk menyambung."><%- include('../partials/csrf') %><button class="btn btn-white btn-sm">Putuskan</button></form>
+        <p class="small text-secondary mt-4 mb-0">Pakai nomor WA pengurus/khusus perumahan. Gratis, tanpa biaya API.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card card-lg h-100">
+      <div class="card-header border-bottom-0"><h5 class="mb-0">Kirim pesan ke warga</h5></div>
+      <div class="card-body pt-0">
+        <form method="post" action="/admin/wa/kirim" data-confirm="Antrekan pesan ini ke warga yang dipilih?">
+          <%- include('../partials/csrf') %>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-5"><label class="form-label">Kepada</label><select name="target" class="form-select" data-wa-target>
+              <option value="semua">Semua rumah</option><option value="nunggak">Yang menunggak</option><option value="blok">Per blok</option><option value="rumah">Satu rumah</option></select></div>
+            <div class="col-sm-7 d-none" data-wa-for="blok"><label class="form-label">Blok</label><select name="blokId" class="form-select"><% bloks.forEach(b => { %><option value="<%= b.id %>"><%= b.kode %></option><% }) %></select></div>
+            <div class="col-sm-7 d-none" data-wa-for="rumah"><label class="form-label">Rumah</label><select name="rumahId" class="form-select"><% rumah.forEach(x => { %><option value="<%= x.id %>"><%= x.kode %></option><% }) %></select></div>
+          </div>
+          <label class="form-label">Isi pesan</label>
+          <textarea name="isi" class="form-control mb-2" rows="5" maxlength="1500" required placeholder="Assalamualaikum {nama} (rumah {rumah}), ..."></textarea>
+          <div class="small text-secondary mb-4">Bisa pakai <code>{nama}</code> <code>{rumah}</code> <code>{tunggakan}</code> <code>{link}</code> (link tagihan pribadi). Rumah tanpa nomor WA dilewati.</div>
+          <div class="d-flex flex-wrap gap-2 justify-content-between">
+            <button class="btn btn-primary"><i class="ti ti-send me-1"></i>Kirim</button>
+          </div>
+        </form>
+        <form method="post" action="/admin/wa/pengingat" class="mt-3" data-confirm="Antrekan pengingat ke semua rumah yang menunggak?"><%- include('../partials/csrf') %><button class="btn btn-white btn-sm"><i class="ti ti-bell me-1"></i>Kirim pengingat tunggakan (template)</button></form>
+      </div>
+    </div>
+  </div>
 </div>
-<% if (st.qr) { %><div class="alert alert-warning mb-6">Scan QR WhatsApp: jalankan <code>docker logs -f perumbca-app</code> di STB lalu scan dari HP (Perangkat tertaut).</div><% } %>
 <div class="card card-lg">
   <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
     <h5 class="mb-0">Pesan</h5>
