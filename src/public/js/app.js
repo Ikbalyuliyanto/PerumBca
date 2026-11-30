@@ -53,7 +53,7 @@
     var rows = body.querySelectorAll('tr');
     var cb = rows[rows.length - 1].querySelector('input[name="aktif"]');
     if (cb && cb.value === 'NEW') cb.value = String(rows.length - 1);
-    rows[rows.length - 1].querySelectorAll('input[data-money]').forEach(function (el) { el.addEventListener('input', function () { var d = el.value.replace(/D/g, ''); el.value = d ? Number(d).toLocaleString('id-ID') : ''; }); });
+    rows[rows.length - 1].querySelectorAll('input[data-money]').forEach(function (el) { el.addEventListener('input', function () { var d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('id-ID') : ''; }); });
   });
   // Kode komponen → nilai checkbox aktif ikut kode
   document.addEventListener('input', function (e) {

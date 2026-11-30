@@ -1,7 +1,9 @@
 'use strict';
 // Alur sederhana: Bayar Iuran (semua / pilih) dan master Jenis Iuran.
 const express = require('express');
+const { z } = require('zod');
 const prisma = require('../../lib/prisma');
+const settings = require('../../lib/settings');
 const { AppError, isPeriode, periodeNow, addPeriode, rupiah } = require('../../lib/util');
 const { audit } = require('../../lib/audit');
 const { requirePerm } = require('../../middleware/auth');
@@ -66,39 +68,73 @@ r.post('/bayar/:id', requirePerm('pembayaran.input'), async (req, res) => {
   res.redirect(`/admin/bayar/${rumahId}?tahun=${req.body.tahun || ''}`);
 });
 
-// ── Master jenis iuran ──
-r.get('/jenis-iuran', requirePerm('kebijakan.lihat'), async (req, res) => {
-  const [keb, dana] = await Promise.all([
-    prisma.kebijakan.findFirst({ orderBy: { berlakuMulai: 'desc' }, include: { komponen: { orderBy: { urutan: 'asc' }, include: { dana: true } } } }),
-    prisma.dana.findMany({ where: { aktif: true }, orderBy: { id: 'asc' } }),
-  ]);
-  res.render('admin/jenis-iuran', { title: 'Jenis Iuran', keb, dana });
-});
+// ── Master jenis iuran (Tambah / Ubah / Hapus) ──
+// Di balik layar tiap perubahan = versi kebijakan baru mulai bulan yang dipilih, jadi tagihan lama tidak berubah.
+const kodeDari = (nama) => nama.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 20) || "IURAN";
 
-// Simpan master → versi kebijakan baru berlaku mulai bulan yang dipilih (tagihan lama tidak berubah).
-r.post('/jenis-iuran', requirePerm('kebijakan.kelola'), async (req, res) => {
-  const mulai = isPeriode(req.body.mulai) ? req.body.mulai : periodeNow();
-  const nama = [].concat(req.body.nama || []), nominal = [].concat(req.body.nominal || []), danaId = [].concat(req.body.dana || []), kodeLama = [].concat(req.body.kode || []), aktif = new Set([].concat(req.body.aktif || []).map(String));
-  const komponen = [];
-  nama.forEach((n, i) => {
-    n = String(n || '').trim();
-    if (!n) return;
-    const kode = (String(kodeLama[i] || '').trim() || n.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '')).slice(0, 20) || `IURAN_${i + 1}`;
-    const nom = Number(String(nominal[i] || '').replace(/\D/g, ''));
-    if (!Number.isInteger(nom) || nom < 0) throw new AppError(`Nominal ${n} tidak valid.`);
-    komponen.push({ kode, nama: n.slice(0, 60), nominal: nom, danaId: Number(danaId[i]), aktif: aktif.has(String(i)), urutan: i });
-  });
-  if (!komponen.length) throw new AppError('Minimal satu jenis iuran.');
-  if (new Set(komponen.map((k) => k.kode)).size !== komponen.length) throw new AppError('Nama jenis iuran tidak boleh sama.');
+async function simpanVersi(mulai, ubah, userId) {
+  if (!isPeriode(mulai)) throw new AppError("Bulan berlaku tidak valid.");
+  const nanti = await prisma.kebijakan.findFirst({ where: { berlakuMulai: { gt: mulai } } });
+  if (nanti) throw new AppError(`Sudah ada perubahan terjadwal mulai ${nanti.berlakuMulai}. Pilih bulan berlaku ${nanti.berlakuMulai} atau sesudahnya.`);
+  const dasar = await prisma.kebijakan.findFirst({ where: { berlakuMulai: { lte: mulai } }, orderBy: { berlakuMulai: "desc" }, include: { komponen: { orderBy: { urutan: "asc" } } } });
+  let komponen = (dasar ? dasar.komponen.filter((k) => k.aktif) : []).map((k) => ({ kode: k.kode, nama: k.nama, nominal: k.nominal, danaId: k.danaId, aktif: true }));
+  komponen = ubah(komponen);
+  if (!komponen.length) throw new AppError("Minimal harus ada satu jenis iuran.");
+  if (new Set(komponen.map((k) => k.kode)).size !== komponen.length) throw new AppError("Nama jenis iuran sudah ada.");
   const ada = await prisma.kebijakan.findUnique({ where: { berlakuMulai: mulai }, include: { _count: { select: { tagihan: true } } } });
-  if (ada && ada._count.tagihan > 0) throw new AppError(`Tagihan ${mulai} sudah dibuat dengan nominal lama. Pilih "berlaku mulai" bulan berikutnya.`);
+  if (ada && ada._count.tagihan > 0) throw new AppError(`Tagihan ${mulai} sudah dibuat. Pilih bulan berlaku berikutnya.`);
   await prisma.$transaction(async (tx) => {
     if (ada) await tx.kebijakan.delete({ where: { id: ada.id } });
-    await tx.kebijakan.create({ data: { nama: `Jenis iuran ${mulai}`, berlakuMulai: mulai, createdById: req.user.id, komponen: { create: komponen } } });
+    await tx.kebijakan.create({ data: { nama: `Jenis iuran ${mulai}`, berlakuMulai: mulai, createdById: userId, komponen: { create: komponen.map((k, i) => ({ ...k, urutan: i })) } } });
   });
-  await audit(req, 'JENIS_IURAN', 'Kebijakan', mulai, { komponen });
-  req.flash('success', `Jenis iuran disimpan, berlaku mulai ${mulai}.`);
-  res.redirect('/admin/jenis-iuran');
+  return komponen;
+}
+
+const iuranSchema = z.object({ nama: z.string().trim().min(2, "Nama minimal 2 huruf").max(60), nominal: z.string(), danaId: z.string(), mulai: z.string() });
+const angka = (s) => { const n = Number(String(s || "").replace(/\D/g, "")); if (!Number.isInteger(n) || n < 0) throw new AppError("Nominal tidak valid."); return n; };
+
+r.get("/jenis-iuran", requirePerm("kebijakan.lihat"), async (req, res) => {
+  const [keb, dana, terjadwal] = await Promise.all([
+    iuran.kebijakanBerlaku(periodeNow()),
+    prisma.dana.findMany({ where: { aktif: true }, orderBy: { id: "asc" } }),
+    prisma.kebijakan.findMany({ where: { berlakuMulai: { gt: periodeNow() } }, orderBy: { berlakuMulai: "asc" }, include: { komponen: { where: { aktif: true }, orderBy: { urutan: "asc" }, include: { dana: true } } } }),
+  ]);
+  const awal = await settings.get("mulai_pembukuan");
+  const bulanIni = isPeriode(awal) && awal > periodeNow() ? awal : periodeNow();
+  res.render("admin/jenis-iuran", { title: "Jenis Iuran", list: keb ? keb.komponen : [], dana, terjadwal, bulanIni });
+});
+
+r.post("/jenis-iuran/tambah", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const b = iuranSchema.parse(req.body);
+  const baru = { kode: kodeDari(b.nama), nama: b.nama, nominal: angka(b.nominal), danaId: Number(b.danaId), aktif: true };
+  await simpanVersi(b.mulai, (k) => [...k, baru], req.user.id);
+  await audit(req, "JENIS_IURAN_TAMBAH", "Kebijakan", b.mulai, baru);
+  req.flash("success", `${b.nama} ditambahkan, berlaku mulai ${b.mulai}.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
+r.post("/jenis-iuran/:kode/ubah", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const b = iuranSchema.parse(req.body);
+  const kode = String(req.params.kode);
+  await simpanVersi(b.mulai, (k) => {
+    if (!k.some((x) => x.kode === kode)) throw new AppError("Jenis iuran tidak ditemukan di bulan itu.");
+    return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: Number(b.danaId) } : x));
+  }, req.user.id);
+  await audit(req, "JENIS_IURAN_UBAH", "Kebijakan", b.mulai, { kode, ...b });
+  req.flash("success", `${b.nama} diubah, berlaku mulai ${b.mulai}.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
+r.post("/jenis-iuran/:kode/hapus", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const mulai = String(req.body.mulai || "");
+  const kode = String(req.params.kode);
+  await simpanVersi(mulai, (k) => {
+    if (!k.some((x) => x.kode === kode)) throw new AppError("Jenis iuran tidak ditemukan di bulan itu.");
+    return k.filter((x) => x.kode !== kode);
+  }, req.user.id);
+  await audit(req, "JENIS_IURAN_HAPUS", "Kebijakan", mulai, { kode });
+  req.flash("success", `Jenis iuran dihapus mulai ${mulai}. Tagihan sebelumnya tidak berubah.`);
+  res.redirect("/admin/jenis-iuran");
 });
 
 module.exports = r;

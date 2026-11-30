@@ -46,7 +46,7 @@
       <div class="card-body pt-0">
         <div class="d-flex flex-wrap gap-1">
           <% s.tugas.forEach(t => { const tukar = t.asalAnggotaId && t.asalAnggotaId !== t.anggotaId; const kode = rumahKode(t.anggota); %>
-            <span class="badge rounded-pill border text-body fw-normal <%= tukar ? 'border-warning' : '' %>"><%= t.anggota.nama.replace(/^(Bpk.|Ibu)s*/, '') %><% if (kode) { %> <span class="text-secondary"><%= kode %></span><% } %><% if (tukar) { %> <i class="ti ti-arrows-exchange text-warning"></i><% } %></span>
+            <span class="badge rounded-pill border text-body fw-normal <%= tukar ? 'border-warning' : '' %>"><%= t.anggota.nama.replace(/^(Bpk\.?|Ibu)\s*/i, '') %><% if (kode) { %> <span class="text-secondary"><%= kode %></span><% } %><% if (tukar) { %> <i class="ti ti-arrows-exchange text-warning"></i><% } %></span>
           <% }) %>
           <% if (!s.tugas.length) { %><span class="text-secondary small">Belum ada petugas</span><% } %>
         </div>

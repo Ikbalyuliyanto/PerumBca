@@ -5,6 +5,8 @@ const session = require('express-session');
 const PgStore = require('connect-pg-simple')(session);
 const helmet = require('helmet');
 const compression = require('compression');
+// Penanda versi aset: berubah tiap aplikasi start (deploy) agar browser tidak memakai JS/CSS lama.
+const ASSET_V = Date.now().toString(36);
 const config = require('./config');
 const util = require('./lib/util');
 const { loadUser } = require('./middleware/auth');
@@ -75,6 +77,7 @@ function createApp() {
     delete req.session.flash;
     res.locals.u = util;
     res.locals.appName = config.APP_NAME;
+    res.locals.v = ASSET_V;
     res.locals.path = req.path;
     res.locals.query = req.query;
     req.flash = (type, msg) => { req.session.flash = { type, msg }; };

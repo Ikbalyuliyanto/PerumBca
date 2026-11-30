@@ -16,6 +16,7 @@ const DEFAULTS = {
   midtrans_fee_flat: '0',
   midtrans_fee_persen: '0',
   komponen_impor: 'SAMPAH',
+  mulai_pembukuan: '2027-01',
 };
 exports.DEFAULTS = DEFAULTS;
 exports.all = async () => {
