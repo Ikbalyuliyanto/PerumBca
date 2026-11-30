@@ -61,9 +61,9 @@
 
 <% if (terjadwal.length) { %>
 <div class="card card-lg mt-6" style="max-width:56rem">
-  <div class="card-header border-bottom-0"><h5 class="mb-0"><i class="ti ti-clock me-1"></i>Perubahan terjadwal</h5></div>
+  <div class="card-header border-bottom-0"><h5 class="mb-0"><i class="ti ti-clock me-1"></i>Perubahan terjadwal</h5><div class="small text-secondary">Salah pilih bulan? Klik Batalkan, lalu ulangi dengan bulan yang benar.</div></div>
   <ul class="list-group list-group-flush">
-    <% terjadwal.forEach(k => { %><li class="list-group-item px-4"><b>Mulai <%= u.periodeLabel(k.berlakuMulai) %>:</b> <%= k.komponen.map(c => c.nama + ' ' + u.rupiah(c.nominal)).join(', ') || 'tidak ada iuran' %> · total <%= u.rupiah(k.komponen.reduce((s, c) => s + c.nominal, 0)) %></li><% }) %>
+    <% terjadwal.forEach(k => { %><li class="list-group-item px-4 d-flex justify-content-between align-items-center gap-3"><span><b>Mulai <%= u.periodeLabel(k.berlakuMulai) %>:</b> <%= k.komponen.map(c => c.nama + ' ' + u.rupiah(c.nominal)).join(', ') || 'tidak ada iuran' %> · total <%= u.rupiah(k.komponen.reduce((s, c) => s + c.nominal, 0)) %></span><% if (edit) { %><form method="post" action="/admin/jenis-iuran/jadwal/<%= k.berlakuMulai %>/batal" data-confirm="Batalkan perubahan mulai <%= u.periodeLabel(k.berlakuMulai) %>? Iuran kembali seperti bulan sebelumnya."><%- include('../partials/csrf') %><button class="btn btn-white btn-sm text-danger text-nowrap"><i class="ti ti-x me-1"></i>Batalkan</button></form><% } %></li><% }) %>
   </ul>
 </div>
 <% } %>

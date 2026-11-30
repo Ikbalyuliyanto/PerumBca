@@ -146,6 +146,18 @@ r.post("/jenis-iuran/:kode/hapus", requirePerm("kebijakan.kelola"), async (req, 
 });
 
 
+// Batalkan perubahan terjadwal (mis. salah pilih bulan). Hanya bila tagihannya belum dibuat.
+r.post("/jenis-iuran/jadwal/:mulai/batal", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const mulai = String(req.params.mulai);
+  const v = await prisma.kebijakan.findUnique({ where: { berlakuMulai: mulai }, include: { _count: { select: { tagihan: true } } } });
+  if (!v) throw new AppError("Jadwal tidak ditemukan.", 404);
+  if (v._count.tagihan > 0 || mulai <= periodeNow()) throw new AppError(`Perubahan ${mulai} sudah berjalan, tidak bisa dibatalkan. Ubah lewat tombol Ubah dengan bulan berikutnya.`);
+  await prisma.kebijakan.delete({ where: { id: v.id } });
+  await audit(req, "JENIS_IURAN_BATAL", "Kebijakan", mulai, {});
+  req.flash("success", `Perubahan mulai ${mulai} dibatalkan.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
 // ── Dana (tempat uang masuk) dikelola di halaman yang sama ──
 async function danaDari(danaId, namaIuran) {
   if (danaId !== "BARU") return Number(danaId);

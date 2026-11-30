@@ -161,3 +161,15 @@ test('jenis iuran: hapus di bulan sebelum jadwal ikut terbawa ke jadwal sesudahn
   assert.ok(v && !v.komponen.some((k) => k.kode === 'RONDA'), 'jadwal 2099-01 ikut tanpa RONDA');
   await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2098-01' } } });
 });
+
+test('jenis iuran: perubahan terjadwal bisa dibatalkan', async () => {
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const t = await c.csrf('/admin/jenis-iuran');
+  const dana = await prisma.dana.findFirst();
+  await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: t, nama: 'Parkir', nominal: '2.000', danaId: String(dana.id), mulai: '2099-03' } });
+  assert.match((await c.req('/admin/jenis-iuran')).text, /jadwal\/2099-03\/batal/);
+  const r = await c.req('/admin/jenis-iuran/jadwal/2099-03/batal', { method: 'POST', form: { _csrf: t } });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  assert.equal(await prisma.kebijakan.findUnique({ where: { berlakuMulai: '2099-03' } }), null);
+});
