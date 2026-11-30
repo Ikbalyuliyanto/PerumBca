@@ -1,5 +1,5 @@
 /* Subset Tabler Icons (MIT). Dibuat oleh scripts/icons-subset.js */
-@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/tabler-subset.otf?v=mwyq1oxh") format("opentype")}
+@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/tabler-subset.otf?v=mx30jzop") format("opentype")}
 .ti{font-family:"tabler-icons" !important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .ti-alert-circle:before{content:"\ea05"}
 .ti-alert-triangle:before{content:"\ea06"}
@@ -26,6 +26,7 @@
 .ti-clipboard-check:before{content:"\ea6c"}
 .ti-clock:before{content:"\ea70"}
 .ti-copy:before{content:"\ea7a"}
+.ti-corner-down-right:before{content:"\ea7d"}
 .ti-credit-card:before{content:"\ea84"}
 .ti-device-floppy:before{content:"\eb62"}
 .ti-dice-5:before{content:"\f08f"}
@@ -56,6 +57,7 @@
 .ti-plus:before{content:"\eb0b"}
 .ti-printer:before{content:"\eb0e"}
 .ti-receipt:before{content:"\edfd"}
+.ti-report:before{content:"\eece"}
 .ti-search:before{content:"\eb1c"}
 .ti-send:before{content:"\eb1e"}
 .ti-settings:before{content:"\eb20"}
@@ -68,3 +70,4 @@
 .ti-user-plus:before{content:"\eb4b"}
 .ti-users:before{content:"\ebf2"}
 .ti-wallet:before{content:"\eb75"}
+.ti-x:before{content:"\eb55"}

@@ -1,0 +1,85 @@
+<%- include('../partials/head') %>
+<% const T = d.total; const tgl = (x) => u.tanggal(x);
+   const tampil = (k) => !bagian || bagian === k; %>
+<%- include('../partials/page-header', { heading: 'Laporan Tahunan ' + d.tahun, sub: namaPerumahan + ' · pembayaran, pengeluaran, dan saldo dana selama setahun.' }) %>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <div class="period-nav"><a href="?tahun=<%= d.tahun - 1 %>&bagian=<%= bagian %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= d.tahun %></span><% if (d.tahun < tahunIni) { %><a href="?tahun=<%= d.tahun + 1 %>&bagian=<%= bagian %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a><% } %></div>
+    <a class="btn btn-white" href="?tahun=<%= d.tahun %>&format=xlsx"><i class="ti ti-download me-1"></i>Unduh Excel</a>
+    <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
+  </div>
+</div>
+
+<ul class="nav nav-pills gap-1 mb-4 no-print">
+  <% [['', 'Semua'], ['ringkasan', 'Ringkasan'], ['pembayaran', 'Pembayaran'], ['pengeluaran', 'Pengeluaran'], ['rumah', 'Tagihan per rumah']].forEach(([k, l]) => { %>
+  <li class="nav-item"><a class="nav-link py-1 px-3 <%= bagian === k ? 'active' : '' %>" href="?tahun=<%= d.tahun %>&bagian=<%= k %>"><%= l %></a></li>
+  <% }) %>
+</ul>
+<p class="small text-secondary no-print mb-6">Tip: di jendela cetak pilih <b>"Simpan sebagai PDF"</b> untuk menyimpan laporan sebagai file.</p>
+
+<div class="d-none d-print-block mb-4"><h2 class="h4 mb-0">Laporan Keuangan <%= namaPerumahan %> — Tahun <%= d.tahun %></h2><div class="small">Dicetak <%= u.tanggal(new Date()) %></div></div>
+
+<% if (tampil('ringkasan')) { %>
+<div class="card card-lg mb-6 laporan-blok">
+  <div class="card-header border-bottom-0"><h5 class="mb-0">Ringkasan dana</h5></div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th class="ps-4">Dana</th><th class="text-end">Saldo awal</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th><th class="text-end pe-4">Saldo akhir</th></tr></thead>
+    <tbody><% d.rekapDana.forEach(x => { %><tr><td class="ps-4"><%= x.nama %></td><td class="text-end money"><%= u.rupiah(x.saldoAwal) %></td><td class="text-end money text-success"><%= u.rupiah(x.masuk) %></td><td class="text-end money text-danger"><%= u.rupiah(x.keluar) %></td><td class="text-end money pe-4 fw-semibold"><%= u.rupiah(x.saldoAkhir) %></td></tr><% }) %></tbody>
+    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.saldoAwal) %></td><td class="text-end money"><%= u.rupiah(T.masuk) %></td><td class="text-end money"><%= u.rupiah(T.keluar) %></td><td class="text-end money pe-4"><%= u.rupiah(T.saldoAkhir) %></td></tr></tfoot>
+  </table></div>
+</div>
+
+<div class="card card-lg mb-6 laporan-blok">
+  <div class="card-header border-bottom-0"><h5 class="mb-0">Arus kas per bulan</h5></div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th class="ps-4">Bulan</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th><th class="text-end pe-4">Selisih</th></tr></thead>
+    <tbody><% d.bulanan.forEach(x => { %><tr><td class="ps-4"><%= x.nama %></td><td class="text-end money"><%= x.masuk ? u.rupiah(x.masuk) : '—' %></td><td class="text-end money"><%= x.keluar ? u.rupiah(x.keluar) : '—' %></td><td class="text-end money pe-4 <%= x.masuk - x.keluar < 0 ? 'text-danger' : '' %>"><%= x.masuk || x.keluar ? u.rupiah(x.masuk - x.keluar) : '—' %></td></tr><% }) %></tbody>
+    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.masuk) %></td><td class="text-end money"><%= u.rupiah(T.keluar) %></td><td class="text-end money pe-4"><%= u.rupiah(T.masuk - T.keluar) %></td></tr></tfoot>
+  </table></div>
+</div>
+<% } %>
+
+<% if (tampil('pembayaran')) { %>
+<div class="card card-lg mb-6 laporan-blok">
+  <div class="card-header border-bottom-0 d-flex justify-content-between"><h5 class="mb-0">Pembayaran iuran warga</h5><span class="small text-secondary"><%= d.bayar.length %> pembayaran</span></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 table-rapat">
+    <thead><tr><th class="ps-4">Tanggal</th><th>No.</th><th>Rumah</th><th>Nama</th><th>Metode</th><th>Untuk bulan</th><th class="text-end pe-4">Nominal</th></tr></thead>
+    <tbody>
+      <% d.bayar.forEach(x => { %><tr><td class="ps-4 text-nowrap"><%= tgl(x.tanggal) %></td><td class="small"><%= x.nomor %></td><td class="fw-semibold"><%= x.rumah %></td><td><%= x.nama %></td><td><%= x.metode %></td><td class="small"><%= x.untuk ? x.untuk.split(', ').map(p => u.periodeLabel(p)).join(', ') : '—' %></td><td class="text-end money pe-4"><%= u.rupiah(x.nominal) %></td></tr><% }) %>
+      <% if (!d.bayar.length) { %><tr><td colspan="7" class="text-center text-secondary py-4">Belum ada pembayaran di tahun ini.</td></tr><% } %>
+    </tbody>
+    <tfoot><tr class="fw-bold"><td class="ps-4" colspan="6">Total</td><td class="text-end money pe-4"><%= u.rupiah(T.pembayaran) %></td></tr></tfoot>
+  </table></div>
+</div>
+<% } %>
+
+<% if (tampil('pengeluaran')) { %>
+<div class="card card-lg mb-6 laporan-blok">
+  <div class="card-header border-bottom-0 d-flex justify-content-between"><h5 class="mb-0">Pengeluaran</h5><span class="small text-secondary"><%= d.keluar.length %> pengeluaran</span></div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th class="ps-4">Tanggal</th><th>No.</th><th>Keperluan / rincian</th><th>Dana</th><th>Status</th><th class="text-end pe-4">Nominal</th></tr></thead>
+    <tbody>
+      <% d.keluar.forEach(x => { %>
+      <tr class="<%= x.dibayar ? '' : 'text-secondary' %>"><td class="ps-4 text-nowrap"><%= tgl(x.tanggal) %></td><td class="small"><%= x.nomor %></td><td><div class="fw-semibold"><%= x.keperluan %></div><div class="small text-secondary"><%= x.keterangan %></div></td><td class="small"><%= x.dana %></td><td class="small text-nowrap"><%= x.status %></td><td class="text-end money pe-4 fw-semibold"><%= u.rupiah(x.nominal) %></td></tr>
+      <% x.rincian.forEach(ri => { %><tr class="small text-secondary"><td></td><td></td><td class="ps-3">• <%= ri.nama %></td><td></td><td></td><td class="text-end money pe-4"><%= u.rupiah(ri.nominal) %></td></tr><% }) %>
+      <% }) %>
+      <% if (!d.keluar.length) { %><tr><td colspan="6" class="text-center text-secondary py-4">Belum ada pengeluaran di tahun ini.</td></tr><% } %>
+    </tbody>
+    <tfoot><tr class="fw-bold"><td class="ps-4" colspan="5">Total sudah dibayar</td><td class="text-end money pe-4"><%= u.rupiah(T.pengeluaranDibayar) %></td></tr></tfoot>
+  </table></div>
+</div>
+<% } %>
+
+<% if (tampil('rumah')) { %>
+<div class="card card-lg mb-6 laporan-blok">
+  <div class="card-header border-bottom-0"><h5 class="mb-0">Tagihan &amp; tunggakan per rumah</h5></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 table-rapat">
+    <thead><tr><th class="ps-4">Rumah</th><th class="text-end">Total tagihan</th><th class="text-end">Terbayar</th><th class="text-end">Sisa</th><th class="text-end pe-4">Bulan belum lunas</th></tr></thead>
+    <tbody>
+      <% d.rumah.forEach(x => { %><tr><td class="ps-4 fw-semibold"><%= x.kode %></td><td class="text-end money"><%= u.rupiah(x.tagihan) %></td><td class="text-end money"><%= u.rupiah(x.terbayar) %></td><td class="text-end money <%= x.tagihan - x.terbayar ? 'text-danger fw-semibold' : '' %>"><%= u.rupiah(x.tagihan - x.terbayar) %></td><td class="text-end pe-4"><%= x.bulanBelum || '—' %></td></tr><% }) %>
+      <% if (!d.rumah.length) { %><tr><td colspan="5" class="text-center text-secondary py-4">Belum ada tagihan di tahun ini.</td></tr><% } %>
+    </tbody>
+    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.tagihan) %></td><td class="text-end money"><%= u.rupiah(T.terbayar) %></td><td class="text-end money"><%= u.rupiah(T.tagihan - T.terbayar) %></td><td class="pe-4"></td></tr></tfoot>
+  </table></div>
+</div>
+<% } %>
+<%- include('../partials/foot') %>

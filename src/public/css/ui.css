@@ -41,3 +41,12 @@ summary::-webkit-details-marker { display: none; }
 .table-rapat .btn-sm { padding: .1rem .5rem; font-size: .8rem; line-height: 1.4; }
 .table-rapat .badge { padding: .25em .5em; font-size: .72rem; }
 .table-rapat .form-check-input { margin-top: 0; }
+
+/* Cetak laporan tahunan */
+@media print {
+  .laporan-blok { break-inside: auto; box-shadow: none !important; border: 1px solid #ccc !important; }
+  .laporan-blok .card-header { break-after: avoid; }
+  .laporan-blok tr { break-inside: avoid; }
+  .laporan-blok table { font-size: 10pt; }
+  @page { size: A4; margin: 12mm; }
+}

@@ -2,6 +2,7 @@
 <% const T = rekap.reduce((a, d) => ({ sa: a.sa + d.saldoAwal, m: a.m + d.masuk, k: a.k + d.keluar, s: a.s + d.saldoAkhir }), { sa: 0, m: 0, k: 0, s: 0 }); %>
 <%- include('../partials/page-header', { heading: 'Laporan', sub: u.periodeLabel(dariP) + ' – ' + u.periodeLabel(sampaiP) }) %>
   <div class="d-flex gap-2 no-print">
+    <a class="btn btn-primary" href="/admin/laporan/tahunan"><i class="ti ti-report me-1"></i>Laporan tahunan</a>
     <a class="btn btn-white" href="?<%= new URLSearchParams({ ...query, format: 'csv' }).toString() %>"><i class="ti ti-download me-1"></i>Excel / CSV</a>
     <button class="btn btn-white" data-print><i class="ti ti-printer me-1"></i>Cetak</button>
   </div>

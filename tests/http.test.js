@@ -192,3 +192,16 @@ test('jenis iuran: ubah bulan yang tagihannya sudah dibuat tapi belum dibayar â†
   await prisma.tagihan.deleteMany({ where: { periode: { gte: '2097-01' } } });
   await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2097-01' } } });
 });
+
+test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const tahun = new Date().getFullYear();
+  for (const q of ['', '&bagian=pengeluaran', '&bagian=pembayaran', '&bagian=rumah']) {
+    const r = await c.req(`/admin/laporan/tahunan?tahun=${tahun}${q}`);
+    assert.equal(r.status, 200, q); assert.match(r.text, /Laporan Tahunan/);
+  }
+  const x = await c.req(`/admin/laporan/tahunan?tahun=${tahun}&format=xlsx`);
+  assert.equal(x.status, 200);
+  assert.equal(x.text.slice(0, 2), 'PK');
+});

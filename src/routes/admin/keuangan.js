@@ -221,6 +221,23 @@ r.post('/pengeluaran/:id/batal', requirePerm('pengeluaran.ajukan'), async (req, 
   res.redirect('/admin/pengeluaran');
 });
 
+// ── Laporan tahunan (cetak / simpan PDF / unduh Excel) ──
+r.get("/laporan/tahunan", requirePerm("laporan.lihat"), async (req, res) => {
+  const tahunIni = Number(periodeNow().slice(0, 4));
+  const tahun = /^\d{4}$/.test(String(req.query.tahun || "")) ? Number(req.query.tahun) : tahunIni;
+  const lap = require("../../modules/laporan/tahunan");
+  const d = await lap.data(tahun);
+  const nama = await require("../../lib/settings").get("nama_perumahan");
+  if (req.query.format === "xlsx") {
+    const buf = await lap.excel(d, nama);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="laporan-${tahun}.xlsx"`);
+    await audit(req, "LAPORAN_UNDUH", "Laporan", tahun, {});
+    return res.send(Buffer.from(buf));
+  }
+  res.render("admin/laporan-tahunan", { title: `Laporan ${tahun}`, d, tahunIni, namaPerumahan: nama, bagian: String(req.query.bagian || "") });
+});
+
 // ── Laporan ──
 r.get('/laporan', requirePerm('laporan.lihat'), async (req, res) => {
   const q = req.query;
