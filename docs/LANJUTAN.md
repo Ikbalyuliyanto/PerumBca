@@ -31,3 +31,14 @@ Terakhir diperbarui: 2026-11-26. Ditulis untuk melanjutkan dari komputer lain (m
 Lihat [OPERASIONAL.md](OPERASIONAL.md). Ringkasnya: `git archive HEAD | gzip` → scp ke `/opt/perumbca/` → cocokkan sha256 → ekstrak ke `src/` → `./deploy.sh` (otomatis migrate + seed). Akses SSH ke STB memakai kunci yang ada di PC kantor. Di komputer lain, tambahkan kunci SSH baru ke `/root/.ssh/authorized_keys` di STB.
 
 Data warga (CSV) **tidak** ada di repo (`data/import/` di-gitignore). Datanya sudah tersimpan di database STB.
+
+## Kerja di laptop (lokal) — sejak 2026-11-30
+
+- PostgreSQL 17 lokal (servis Windows `postgresql-x64-17`, port 5432). User `perumbca` / `perumbca123`,
+  database `perumbca` (salinan STB) dan `perumbca_test` (tes).
+- `.env` dan `.env.test` lokal (tidak di-commit). Lokal: `CRON_ENABLED=false`, `WA_PROVIDER=none`,
+  sesi WA terpisah (`storage/wa-auth-lokal`) supaya tidak bentrok dengan STB.
+- Jalankan: `npm run dev` → http://localhost:3000 (admin/admin123, warga b3/123456).
+- Tes: `npm test` (memakai `.env.test`).
+- Ambil data terbaru dari STB (menimpa DB lokal): `bash scripts/tarik-data-stb.sh`.
+- STB hanya diperbarui saat diminta (git archive → scp → deploy.sh). Data lokal ≠ data STB.
