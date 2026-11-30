@@ -149,7 +149,7 @@ r.post('/ledger/:id/koreksi', requireSuperAdmin, async (req, res) => {
 // ── Pengeluaran ──
 r.get('/pengeluaran', requirePerm('pengeluaran.lihat'), async (req, res) => {
   const [list, dana, saldo] = await Promise.all([
-    prisma.pengeluaran.findMany({ where: req.query.status ? { status: req.query.status } : {}, orderBy: { createdAt: 'desc' }, take: 200, include: { rincian: { orderBy: { urutan: 'asc' } } } }),
+    prisma.pengeluaran.findMany({ where: req.query.status ? { status: req.query.status } : {}, orderBy: { createdAt: 'desc' }, take: 200, include: { rincian: { orderBy: { urutan: 'asc' } }, tambahan: { select: { id: true, nomor: true, nominal: true, status: true } }, induk: { select: { id: true, nomor: true, kategori: true } } } }),
     prisma.dana.findMany({ where: { aktif: true } }),
     ledger.saldoDana(),
   ]);
@@ -166,6 +166,17 @@ r.post('/pengeluaran', requirePerm('pengeluaran.ajukan'), upload.single('lampira
   await audit(req, 'PENGELUARAN_BARU', 'Pengeluaran', p.id, { ...b, nominal: p.nominal, status: p.status });
   req.flash('success', `Pengeluaran ${p.nomor} disimpan (${p.status}).`);
   res.redirect('/admin/pengeluaran');
+});
+
+r.post("/pengeluaran/:id/tambahan", requirePerm("pengeluaran.ajukan"), async (req, res) => {
+  const rn = [].concat(req.body.r_nama || []), rv = [].concat(req.body.r_nominal || []);
+  const rincian = rn.map((nama, i) => ({ nama, nominal: num(rv[i]) }));
+  if (!rincian.some((x) => String(x.nama).trim() && x.nominal > 0)) throw new AppError("Isi minimal satu rincian tambahan.");
+  const alasan = z.string().trim().min(3, "Alasan tambahan minimal 3 huruf").max(500).parse(req.body.alasan);
+  const p = await pengeluaran.ajukanTambahan(Number(req.params.id), { alasan, rincian, userId: req.user.id });
+  await audit(req, "PENGELUARAN_TAMBAHAN", "Pengeluaran", p.id, { induk: req.params.id, nominal: p.nominal });
+  req.flash("success", `Tambahan ${p.nomor} (${rupiah(p.nominal)}) diajukan ke Ketua RT.`);
+  res.redirect("/admin/pengeluaran");
 });
 
 r.post("/pengeluaran/:id/rincian", requirePerm("pengeluaran.ajukan"), async (req, res) => {

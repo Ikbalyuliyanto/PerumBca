@@ -11,7 +11,7 @@ function rapikanRincian(rincian) {
     .map((r, i) => ({ nama: String(r.nama).trim().slice(0, 120), nominal: Number(r.nominal), urutan: i }));
 }
 
-async function buat({ danaId, kategori, nominal, alasan, lampiranFileId, ajukan, userId, rincian }) {
+async function buat({ danaId, kategori, nominal, alasan, lampiranFileId, ajukan, userId, rincian, indukId = null }) {
   const rin = rapikanRincian(rincian);
   if (rin.some((r) => !Number.isInteger(r.nominal))) throw new AppError("Nominal rincian tidak valid.");
   nominal = rin.length ? rin.reduce((a, r) => a + r.nominal, 0) : Number(nominal);
@@ -20,7 +20,7 @@ async function buat({ danaId, kategori, nominal, alasan, lampiranFileId, ajukan,
   return prisma.$transaction(async (tx) => {
     const nomor = await nextNomor(tx, 'PGL');
     return tx.pengeluaran.create({
-      data: { nomor, danaId, kategori, nominal, alasan, lampiranFileId, dibuatOlehId: userId, status: ajukan ? 'PENDING' : 'DRAFT', rincian: { create: rin } },
+      data: { nomor, danaId, kategori, nominal, alasan, lampiranFileId, dibuatOlehId: userId, status: ajukan ? 'PENDING' : 'DRAFT', indukId, rincian: { create: rin } },
     });
   }, TX_OPTS);
 }
@@ -91,4 +91,15 @@ async function hapusRincian(id, rincianId) {
   }, TX_OPTS);
 }
 
-module.exports = { buat, ajukan, putuskan, bayar, batal, tambahRincian, hapusRincian };
+// Biaya tambahan di luar rencana (mis. saat pembangunan): pengajuan baru yang terhubung ke induknya,
+// tetap melewati persetujuan. Dana sama dengan induk.
+async function ajukanTambahan(indukId, { alasan, rincian, userId }) {
+  const induk = await prisma.pengeluaran.findUnique({ where: { id: indukId } });
+  if (!induk) throw new AppError("Pengeluaran induk tidak ditemukan.", 404);
+  if (!["APPROVED", "PAID"].includes(induk.status)) throw new AppError("Tambahan hanya untuk pengeluaran yang sudah disetujui/dibayar. Sebelum itu, cukup tambah rinciannya.");
+  const akar = induk.indukId || induk.id;
+  const nama = induk.indukId ? induk.kategori.replace(/^Tambahan: /, "") : induk.kategori;
+  return buat({ danaId: induk.danaId, kategori: `Tambahan: ${nama}`, alasan, rincian, userId, ajukan: true, indukId: akar });
+}
+
+module.exports = { ajukanTambahan, buat, ajukan, putuskan, bayar, batal, tambahRincian, hapusRincian };

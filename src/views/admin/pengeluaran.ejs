@@ -26,7 +26,11 @@
             <div class="small text-secondary"><%= p.nomor %> · <%= u.tanggal(p.createdAt) %> · <%= userMap[p.dibuatOlehId] %><% if (p.disetujuiOlehId) { %> · <%= p.status === 'REJECTED' ? 'ditolak' : 'disetujui' %> <%= userMap[p.disetujuiOlehId] %><% } %>
               <% if (p.lampiranFileId) { %> · <a href="/file/<%= p.lampiranFileId %>" target="_blank">lampiran</a><% } %><% if (p.buktiFileId) { %> · <a href="/file/<%= p.buktiFileId %>" target="_blank">bukti</a><% } %></div>
             <% if (p.alasanTolak) { %><div class="small text-danger">Ditolak: <%= p.alasanTolak %></div><% } %>
-            <% const bisaRinci = ['DRAFT', 'PENDING'].includes(p.status) && can('pengeluaran.ajukan'); %>
+            <% if (p.induk) { %><div class="small"><i class="ti ti-corner-down-right"></i> tambahan untuk <a href="#p-<%= p.induk.id %>"><%= p.induk.nomor %> <%= p.induk.kategori %></a></div><% } %>
+            <% if (p.tambahan.length) { const tb = p.tambahan.filter(x => !['REJECTED', 'CANCELLED'].includes(x.status)); %>
+              <div class="small mt-1"><span class="badge bg-warning-subtle text-warning-emphasis"><%= tb.length %> tambahan</span> <%= tb.map(x => x.nomor + ' ' + u.rupiah(x.nominal)).join(', ') %> · <b>total semua <%= u.rupiah(p.nominal + tb.reduce((s, x) => s + x.nominal, 0)) %></b></div>
+            <% } %>
+            <% const bisaRinci =['DRAFT', 'PENDING'].includes(p.status) && can('pengeluaran.ajukan'); %>
             <% if (p.rincian.length || bisaRinci) { %>
             <details class="mt-2" id="p-<%= p.id %>">
               <summary class="small text-primary">Rincian (<%= p.rincian.length %>)</summary>
@@ -56,6 +60,7 @@
               <% } %>
             <% } %>
             <% if (p.status === 'APPROVED' && can('pengeluaran.bayar')) { %><button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#bayar-<%= p.id %>">Sudah dibayar</button><% } %>
+            <% if (['APPROVED','PAID'].includes(p.status) && can('pengeluaran.ajukan')) { %><button type="button" class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#tambahan-<%= p.id %>"><i class="ti ti-plus me-1"></i>Ajukan tambahan</button><% } %>
             <% if (['DRAFT','PENDING','APPROVED'].includes(p.status) && can('pengeluaran.ajukan')) { %><form method="post" action="/admin/pengeluaran/<%= p.id %>/batal" class="d-inline" data-confirm="Batalkan pengeluaran ini?"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger">Batal</button></form><% } %>
           </td>
         </tr>
@@ -80,29 +85,53 @@
     <div><label class="form-label">Tanggal bayar</label><input type="date" name="tanggal" class="form-control" value="<%= new Date().toISOString().slice(0, 10) %>"></div></div>
   <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Simpan</button></div>
 </form></div></div>
+<% } if (['APPROVED', 'PAID'].includes(p.status) && can('pengeluaran.ajukan')) { %>
+<div class="modal fade" id="tambahan-<%= p.id %>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/pengeluaran/<%= p.id %>/tambahan" data-rincian-form><%- include('../partials/csrf') %>
+  <div class="modal-header"><div><h5 class="modal-title mb-0">Ajukan tambahan biaya</h5><div class="small text-secondary"><%= p.kategori %> · sudah <%= u.rupiah(p.nominal) %> dari <%= danaMap[p.danaId]?.nama %></div></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label">Rincian tambahan</label>
+    <div data-rincian-rows>
+      <% [['mis. Tambah semen 5 sak', '325.000'], ['mis. Upah tukang tambahan 1 hari', '150.000']].forEach(([ph, nph]) => { %>
+      <div class="input-group input-group-sm mb-2 rincian-row">
+        <input name="r_nama" class="form-control" placeholder="<%= ph %>" maxlength="120">
+        <span class="input-group-text">Rp</span>
+        <input name="r_nominal" class="form-control text-end" style="max-width:9rem" inputmode="numeric" placeholder="<%= nph %>">
+        <button type="button" class="btn btn-white" data-hapus-rincian aria-label="Hapus baris"><i class="ti ti-x"></i></button>
+      </div>
+      <% }) %>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <button type="button" class="btn btn-link btn-sm px-0" data-tambah-rincian><i class="ti ti-plus me-1"></i>Tambah rincian</button>
+      <div>Total tambahan: <b class="money" data-rincian-total>Rp0</b></div>
+    </div>
+    <label class="form-label">Kenapa ada tambahan?</label><input name="alasan" class="form-control" placeholder="mis. Jalan ternyata lebih panjang dari perkiraan" required>
+    <div class="form-text">Tambahan diajukan ke Ketua RT dulu, sama seperti pengeluaran biasa.</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Ajukan tambahan</button></div>
+</form></div></div>
 <% } }) %>
 
 <% if (can('pengeluaran.ajukan')) { %>
-<div class="modal fade" id="modal-ajukan" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/pengeluaran" enctype="multipart/form-data"><%- include('../partials/csrf') %>
+<div class="modal fade" id="modal-ajukan" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/pengeluaran" enctype="multipart/form-data" data-rincian-form><%- include('../partials/csrf') %>
   <div class="modal-header"><h5 class="modal-title">Ajukan pengeluaran</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body">
     <div class="mb-3"><label class="form-label">Untuk keperluan</label><input name="kategori" class="form-control" placeholder="mis. Pembangunan jalan blok B" required></div>
     <div class="mb-3"><label class="form-label">Diambil dari dana</label><select name="danaId" class="form-select"><% dana.forEach(d => { %><option value="<%= d.id %>"><%= d.nama %> (saldo <%= u.rupiah(danaMap[d.id]?.saldo) %>)</option><% }) %></select></div>
     <div class="mb-3">
       <label class="form-label">Rincian belanja</label>
-      <div id="rincian-rows">
+      <div data-rincian-rows>
         <% [['mis. Beli semen 10 sak', '650.000'], ['mis. Beli batako 200 buah', '600.000'], ['mis. Makan pekerja', '150.000']].forEach(([ph, nph]) => { %>
         <div class="input-group input-group-sm mb-2 rincian-row">
           <input name="r_nama" class="form-control" placeholder="<%= ph %>" maxlength="120">
           <span class="input-group-text">Rp</span>
-          <input name="r_nominal" data-money class="form-control text-end" style="max-width:9rem" inputmode="numeric" placeholder="<%= nph %>">
+          <input name="r_nominal" class="form-control text-end" style="max-width:9rem" inputmode="numeric" placeholder="<%= nph %>">
           <button type="button" class="btn btn-white" data-hapus-rincian aria-label="Hapus baris"><i class="ti ti-x"></i></button>
         </div>
         <% }) %>
       </div>
       <div class="d-flex justify-content-between align-items-center">
-        <button type="button" class="btn btn-link btn-sm px-0" id="tambah-rincian"><i class="ti ti-plus me-1"></i>Tambah rincian</button>
-        <div>Total: <b class="money" id="rincian-total">Rp0</b></div>
+        <button type="button" class="btn btn-link btn-sm px-0" data-tambah-rincian><i class="ti ti-plus me-1"></i>Tambah rincian</button>
+        <div>Total: <b class="money" data-rincian-total>Rp0</b></div>
       </div>
       <div class="form-text">Isi sebanyak yang perlu; baris kosong diabaikan. Rincian masih bisa ditambah setelah disimpan.</div>
     </div>

@@ -161,3 +161,18 @@ test('pengeluaran dengan rincian: total otomatis, tambah/hapus rincian sebelum d
   await prisma.pengeluaran.update({ where: { id: p.id }, data: { status: 'APPROVED' } });
   await assert.rejects(pg.tambahRincian(p.id, { nama: 'Pasir', nominal: 1000 }), /sebelum pengeluaran disetujui/);
 });
+
+test('pengeluaran tambahan: hanya setelah disetujui, terhubung ke induk, tetap perlu persetujuan', async () => {
+  const pg = require('../src/modules/keuangan/pengeluaran');
+  const dana = await prisma.dana.findFirst();
+  const user = await prisma.user.findFirst();
+  const induk = await pg.buat({ danaId: dana.id, kategori: 'Pembangunan jalan', alasan: 'Jalan', userId: user.id, rincian: [{ nama: 'Semen', nominal: 100000 }] });
+  await assert.rejects(pg.ajukanTambahan(induk.id, { alasan: 'kurang', rincian: [{ nama: 'Semen lagi', nominal: 50000 }], userId: user.id }), /sudah disetujui/);
+  await prisma.pengeluaran.update({ where: { id: induk.id }, data: { status: 'APPROVED' } });
+  const t1 = await pg.ajukanTambahan(induk.id, { alasan: 'kurang', rincian: [{ nama: 'Semen lagi', nominal: 50000 }], userId: user.id });
+  assert.equal(t1.status, 'PENDING'); assert.equal(t1.indukId, induk.id); assert.equal(t1.nominal, 50000);
+  assert.equal(t1.kategori, 'Tambahan: Pembangunan jalan'); assert.equal(t1.danaId, induk.danaId);
+  await prisma.pengeluaran.update({ where: { id: t1.id }, data: { status: 'APPROVED' } });
+  const t2 = await pg.ajukanTambahan(t1.id, { alasan: 'lagi', rincian: [{ nama: 'Pasir', nominal: 20000 }], userId: user.id });
+  assert.equal(t2.indukId, induk.id); assert.equal(t2.kategori, 'Tambahan: Pembangunan jalan');
+});
