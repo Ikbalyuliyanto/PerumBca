@@ -1,7 +1,6 @@
 'use strict';
-// Akun login warga paling sederhana: username = kode rumah (mis. "b3"), password = PIN 6 angka.
-// PIN hanya terlihat sekali saat dibuat/di-reset (disimpan sebagai hash).
-const crypto = require('crypto');
+// Akun login warga paling sederhana: username = kode rumah (mis. "b3"), password standar 123456.
+// Warga bisa ganti sendiri lewat menu Ganti PIN; Reset mengembalikan ke 123456.
 const express = require('express');
 const prisma = require('../../lib/prisma');
 const password = require('../../lib/password');
@@ -12,7 +11,8 @@ const { requirePerm } = require('../../middleware/auth');
 const wa = require('../../modules/wa/service');
 
 const r = express.Router();
-const pin = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+const PIN_STANDAR = '123456';
+const pin = () => PIN_STANDAR;
 const loginUrl = () => `${config.APP_URL.replace(/\/$/, '')}/login`;
 
 async function daftar() {
@@ -78,7 +78,7 @@ r.post('/akun-warga/:rumahId/reset', requirePerm('user.kelola'), async (req, res
   const terkirim = req.body.kirimWa === '1' ? await antreWa(row, p) : false;
   if (terkirim) wa.prosesAntrean(10).catch(() => {});
   await audit(req, 'AKUN_WARGA_RESET', 'Rumah', row.id, { kirimWa: terkirim });
-  req.flash('success', `Rumah ${row.kode}: username ${row.username}, PIN ${p}${terkirim ? ' (dikirim ke WA)' : ''}. Catat sekarang, PIN tidak bisa dilihat lagi.`);
+  req.flash('success', `Rumah ${row.kode}: username ${row.username}, password ${p}${terkirim ? ' (dikirim ke WA)' : ''}.`);
   res.redirect('/admin/akun-warga');
 });
 
