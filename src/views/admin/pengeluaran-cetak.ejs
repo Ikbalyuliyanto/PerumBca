@@ -1,0 +1,54 @@
+<%- include('../partials/head') %>
+<% const STATUS = { DRAFT: 'Draft', PENDING: 'Menunggu persetujuan', APPROVED: 'Disetujui', REJECTED: 'Ditolak', PAID: 'Sudah dibayar', CANCELLED: 'Dibatalkan' };
+   const semua = [p, ...p.tambahan];
+   const grand = semua.reduce((s, x) => s + x.nominal, 0);
+   const dibayar = semua.filter(x => x.status === 'PAID').reduce((s, x) => s + x.nominal, 0); %>
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+  <a href="/admin/pengeluaran" class="btn btn-white"><i class="ti ti-chevron-left me-1"></i>Kembali</a>
+  <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
+</div>
+
+<div class="card card-lg laporan-blok mx-auto" style="max-width:52rem">
+  <div class="card-body p-6">
+    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
+      <div><div class="small text-secondary"><%= namaPerumahan %></div><h1 class="h4 mb-0">Laporan Pengeluaran</h1><div class="fw-semibold"><%= p.kategori %></div></div>
+      <div class="text-end small"><div><b><%= p.nomor %></b></div><div>Diajukan <%= u.tanggal(p.createdAt) %></div><div>Dana: <%= dana ? dana.nama : '—' %></div></div>
+    </div>
+    <p class="mb-4"><span class="text-secondary">Keterangan:</span> <%= p.alasan %></p>
+
+    <% semua.forEach((x, n) => { %>
+    <div class="mb-4">
+      <div class="d-flex justify-content-between align-items-baseline">
+        <h2 class="h6 mb-1"><%= n === 0 ? 'Rencana awal' : 'Tambahan ' + n %> <span class="small text-secondary fw-normal">· <%= x.nomor %> · <%= STATUS[x.status] || x.status %></span></h2>
+        <span class="small text-secondary"><%= u.tanggal(x.createdAt) %></span>
+      </div>
+      <% if (n > 0) { %><div class="small text-secondary mb-1">Alasan: <%= x.alasan %></div><% } %>
+      <table class="table table-sm mb-1">
+        <thead><tr><th style="width:2.5rem">No</th><th>Rincian</th><th class="text-end">Nominal</th></tr></thead>
+        <tbody>
+          <% if (x.rincian.length) { x.rincian.forEach((r, i) => { %><tr><td><%= i + 1 %></td><td><%= r.nama %></td><td class="text-end money"><%= u.rupiah(r.nominal) %></td></tr><% }) } else { %><tr><td>1</td><td><%= x.kategori %></td><td class="text-end money"><%= u.rupiah(x.nominal) %></td></tr><% } %>
+        </tbody>
+        <tfoot><tr class="fw-semibold"><td></td><td>Jumlah</td><td class="text-end money"><%= u.rupiah(x.nominal) %></td></tr></tfoot>
+      </table>
+      <div class="small text-secondary">Diajukan: <%= userMap[x.dibuatOlehId] || '—' %><% if (x.disetujuiOlehId) { %> · <%= x.status === 'REJECTED' ? 'Ditolak' : 'Disetujui' %>: <%= userMap[x.disetujuiOlehId] %> (<%= u.tanggal(x.disetujuiAt) %>)<% } %><% if (x.dibayarAt) { %> · Dibayar <%= u.tanggal(x.dibayarAt) %><% } %></div>
+    </div>
+    <% }) %>
+
+    <table class="table table-sm mb-5 border-top">
+      <% if (p.tambahan.length) { %>
+      <tr><td>Rencana awal</td><td class="text-end money"><%= u.rupiah(p.nominal) %></td></tr>
+      <tr><td>Tambahan (<%= p.tambahan.length %>)</td><td class="text-end money"><%= u.rupiah(grand - p.nominal) %></td></tr>
+      <% } %>
+      <tr class="fw-bold fs-5"><td>Total biaya</td><td class="text-end money"><%= u.rupiah(grand) %></td></tr>
+      <% if (dibayar !== grand) { %><tr class="small"><td>Sudah dibayar dari kas</td><td class="text-end money"><%= u.rupiah(dibayar) %></td></tr><% } %>
+    </table>
+
+    <div class="row text-center small mt-6">
+      <div class="col-4"><div>Dibuat oleh,<br>Bendahara</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1"><%= userMap[p.dibuatOlehId] || '' %></div></div>
+      <div class="col-4"><div>Diperiksa,<br>Sekretaris</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1">&nbsp;</div></div>
+      <div class="col-4"><div>Disetujui,<br>Ketua RT</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1"><%= p.disetujuiOlehId ? userMap[p.disetujuiOlehId] : '' %></div></div>
+    </div>
+    <div class="small text-secondary text-end mt-4">Dicetak <%= u.tanggal(new Date()) %></div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

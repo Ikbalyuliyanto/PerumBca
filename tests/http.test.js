@@ -205,3 +205,20 @@ test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   assert.equal(x.status, 200);
   assert.equal(x.text.slice(0, 2), 'PK');
 });
+
+test('cetak satu pengeluaran: rincian + tambahan + total', async () => {
+  const pg = require('../src/modules/keuangan/pengeluaran');
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const dana = await prisma.dana.findFirst();
+  const user = await prisma.user.findFirst({ where: { username: 'super' } });
+  const p = await pg.buat({ danaId: dana.id, kategori: 'Pembangunan jalan uji', alasan: 'Jalan', userId: user.id, rincian: [{ nama: 'Beli semen', nominal: 650000 }, { nama: 'Beli batako', nominal: 600000 }] });
+  await prisma.pengeluaran.update({ where: { id: p.id }, data: { status: 'APPROVED' } });
+  const t = await pg.ajukanTambahan(p.id, { alasan: 'Kurang', rincian: [{ nama: 'Makan pekerja', nominal: 150000 }], userId: user.id });
+  for (const id of [p.id, t.id]) {
+    const r = await c.req(`/admin/pengeluaran/${id}/cetak`);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Beli semen/); assert.match(r.text, /Makan pekerja/); assert.match(r.text, /Rp1\.400\.000/);
+  }
+  await prisma.pengeluaran.deleteMany({ where: { id: { in: [t.id, p.id] } } });
+});

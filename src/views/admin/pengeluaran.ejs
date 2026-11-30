@@ -1,7 +1,6 @@
 <%- include('../partials/head') %>
 <%- include('../partials/page-header', { heading: 'Pengeluaran', sub: 'Diajukan bendahara, disetujui Ketua RT. Saldo baru berkurang setelah ditandai sudah dibayar.' }) %>
-  <div class="d-flex gap-2"><% if (can('laporan.lihat')) { %><a class="btn btn-white" href="/admin/laporan/tahunan?bagian=pengeluaran"><i class="ti ti-printer me-1"></i>Laporan / Cetak</a><% } %>
-  <% if (can('pengeluaran.ajukan')) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-ajukan"><i class="ti ti-plus me-1"></i>Ajukan pengeluaran</button><% } %></div>
+  <div class="d-flex gap-2"><% if (can('pengeluaran.ajukan')) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-ajukan"><i class="ti ti-plus me-1"></i>Ajukan pengeluaran</button><% } %></div>
 </div>
 
 <div class="row row-cols-2 row-cols-lg-4 g-4 mb-6">
@@ -53,6 +52,7 @@
           <td class="text-end fw-bold money"><%= u.rupiah(p.nominal) %></td>
           <td class="text-nowrap"><%- u.badgePengeluaran(p.status) %></td>
           <td class="text-end text-nowrap">
+            <a class="btn btn-white btn-sm" href="/admin/pengeluaran/<%= p.id %>/cetak" title="Cetak / simpan PDF"><i class="ti ti-printer"></i></a>
             <% if (p.status === 'DRAFT' && can('pengeluaran.ajukan')) { %><form method="post" action="/admin/pengeluaran/<%= p.id %>/ajukan" class="d-inline"><%- include('../partials/csrf') %><button class="btn btn-white btn-sm">Ajukan</button></form><% } %>
             <% if (p.status === 'PENDING' && can('pengeluaran.setujui')) { %>
               <% if (mine) { %><span class="small text-secondary">Menunggu pengurus lain</span><% } else { %>

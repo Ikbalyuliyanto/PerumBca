@@ -157,6 +157,21 @@ r.get('/pengeluaran', requirePerm('pengeluaran.lihat'), async (req, res) => {
   res.render('admin/pengeluaran', { title: 'Pengeluaran', list, dana, saldo, danaMap: Object.fromEntries(saldo.map((d) => [d.id, d])), userMap: Object.fromEntries(users.map((x) => [x.id, x.nama])) });
 });
 
+// Cetak satu pengeluaran beserta rincian & tambahannya.
+r.get("/pengeluaran/:id/cetak", requirePerm("pengeluaran.lihat"), async (req, res) => {
+  const inc = { rincian: { orderBy: { urutan: "asc" } } };
+  const p0 = await prisma.pengeluaran.findUnique({ where: { id: Number(req.params.id) } });
+  if (!p0) throw new AppError("Pengeluaran tidak ditemukan.", 404);
+  const p = await prisma.pengeluaran.findUnique({ where: { id: p0.indukId || p0.id }, include: { ...inc, tambahan: { where: { status: { notIn: ["CANCELLED", "REJECTED"] } }, include: inc, orderBy: { createdAt: "asc" } } } });
+  const ids = [p, ...p.tambahan].flatMap((x) => [x.dibuatOlehId, x.disetujuiOlehId]).filter(Boolean);
+  const [users, dana, nama] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true } }),
+    prisma.dana.findUnique({ where: { id: p.danaId } }),
+    require("../../lib/settings").get("nama_perumahan"),
+  ]);
+  res.render("admin/pengeluaran-cetak", { title: `Pengeluaran ${p.nomor}`, p, dana, namaPerumahan: nama, userMap: Object.fromEntries(users.map((x) => [x.id, x.nama])) });
+});
+
 r.post('/pengeluaran', requirePerm('pengeluaran.ajukan'), upload.single('lampiran'), verifyCsrf, async (req, res) => {
   const b = z.object({ danaId: z.coerce.number().int().positive(), kategori: z.string().trim().min(2).max(60), alasan: z.string().trim().min(3).max(500) }).parse(req.body);
   const f = await saveFile(req.file, { userId: req.user.id });
