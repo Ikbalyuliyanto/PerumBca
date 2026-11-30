@@ -86,16 +86,21 @@ async function simpanVersi(mulai, ubah, userId) {
   const nanti = await prisma.kebijakan.findMany({ where: { berlakuMulai: { gt: mulai } }, orderBy: { berlakuMulai: "asc" }, include: { komponen: { orderBy: { urutan: "asc" } }, _count: { select: { tagihan: true } } } });
   const ikut = nanti.map((v) => { let k = salin(v); try { k = cek(ubah(k)); } catch (e) { if (!(e instanceof AppError)) throw e; } return { v, k }; });
   const semua = [{ mulai, k: komponen }, ...ikut.map((x) => ({ mulai: x.v.berlakuMulai, k: x.k }))];
-  for (const x of semua) {
-    const ada = await prisma.kebijakan.findUnique({ where: { berlakuMulai: x.mulai }, include: { _count: { select: { tagihan: true } } } });
-    if (ada && ada._count.tagihan > 0) throw new AppError(`Tagihan ${x.mulai} sudah dibuat. Pilih bulan berlaku berikutnya.`);
-  }
+  // Tagihan yang sudah dibuat mulai bulan itu: boleh dibuat ulang selama belum ada pembayaran sama sekali.
+  const tagihanLama = await prisma.tagihan.findMany({ where: { periode: { gte: mulai } }, select: { id: true, rumahId: true, periode: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: {} } } } } } } });
+  const sudahBayar = tagihanLama.find((t) => t.terbayar > 0 || t._count.items > 0);
+  if (sudahBayar) throw new AppError(`Tagihan ${sudahBayar.periode} sudah ada yang dibayar, jadi tidak bisa diubah. Pilih bulan berlaku sesudah ${sudahBayar.periode}.`);
   await prisma.$transaction(async (tx) => {
+    if (tagihanLama.length) await tx.tagihan.deleteMany({ where: { id: { in: tagihanLama.map((t) => t.id) } } });
     for (const x of semua) {
       await tx.kebijakan.deleteMany({ where: { berlakuMulai: x.mulai } });
       await tx.kebijakan.create({ data: { nama: `Jenis iuran ${x.mulai}`, berlakuMulai: x.mulai, createdById: userId, komponen: { create: x.k.map((k, i) => ({ ...k, urutan: i })) } } });
     }
   });
+  // Buat ulang tagihan yang tadi dihapus, memakai iuran baru.
+  const perPeriode = new Map();
+  for (const t of tagihanLama) perPeriode.set(t.periode, [...(perPeriode.get(t.periode) || []), t.rumahId]);
+  for (const [p, rumahIds] of perPeriode) await iuran.generateTagihan(p, { rumahIds });
   return komponen;
 }
 

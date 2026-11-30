@@ -6,6 +6,7 @@ const { prisma, seedDasar } = require('./helpers');
 const password = require('../src/lib/password');
 const link = require('../src/modules/warga/link');
 const { PERMISSIONS, ROLES } = require('../src/config/permissions');
+const iuran = require('../src/modules/iuran/service');
 
 let server, base, D;
 
@@ -172,4 +173,22 @@ test('jenis iuran: perubahan terjadwal bisa dibatalkan', async () => {
   const r = await c.req('/admin/jenis-iuran/jadwal/2099-03/batal', { method: 'POST', form: { _csrf: t } });
   assert.equal(r.location, '/admin/jenis-iuran');
   assert.equal(await prisma.kebijakan.findUnique({ where: { berlakuMulai: '2099-03' } }), null);
+});
+
+test('jenis iuran: ubah bulan yang tagihannya sudah dibuat tapi belum dibayar → tagihan dibuat ulang', async () => {
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const t = await c.csrf('/admin/jenis-iuran');
+  const dana = await prisma.dana.findFirst();
+  await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: t, nama: 'Lampu', nominal: '1.000', danaId: String(dana.id), mulai: '2097-01' } });
+  await iuran.generateTagihan('2097-01');
+  const n = await prisma.tagihan.count({ where: { periode: '2097-01' } });
+  assert.ok(n > 0);
+  const r = await c.req('/admin/jenis-iuran/LAMPU/ubah', { method: 'POST', form: { _csrf: t, nama: 'Lampu', nominal: '3.000', danaId: String(dana.id), mulai: '2097-01' } });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  const items = await prisma.tagihanItem.findMany({ where: { kodeKomponen: 'LAMPU', tagihan: { periode: '2097-01' } } });
+  assert.ok(items.length > 0 && items.every((i) => i.nominal === 3000));
+  assert.equal(await prisma.tagihan.count({ where: { periode: '2097-01' } }), n);
+  await prisma.tagihan.deleteMany({ where: { periode: { gte: '2097-01' } } });
+  await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2097-01' } } });
 });
