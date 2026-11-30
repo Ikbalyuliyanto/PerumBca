@@ -48,6 +48,7 @@ function createApp() {
       },
     },
     hsts: config.COOKIE_SECURE,
+    referrerPolicy: { policy: "same-origin" }, // agar error form kembali ke halaman asal, bukan dashboard
   }));
 
   app.get('/healthz', (req, res) => res.json({ ok: true }));

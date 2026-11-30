@@ -13,7 +13,7 @@ module.exports = (err, req, res, _next) => {
   // POST form: kembali ke halaman sebelumnya dengan pesan.
   if (req.method === 'POST' && status < 500 && req.session) {
     req.session.flash = { type: 'danger', msg: message };
-    return res.redirect(req.get('referer') || '/');
+    return res.redirect(req.get('referer') || req.originalUrl.replace(/\/[^/]+\/(hapus|ubah|reset|nonaktif)$|\/(tambah|buat)$/, '') || '/');
   }
   res.status(status).render('errors/error', { title: 'Kesalahan', status, message });
 };
