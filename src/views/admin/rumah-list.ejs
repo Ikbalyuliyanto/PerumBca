@@ -31,15 +31,15 @@
   <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>">
     <div class="card card-lg h-100">
       <div class="table-responsive">
-        <table class="table text-nowrap mb-0 table-centered table-hover">
+        <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
           <thead><tr><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Tunggakan</th><th class="text-end">Aksi</th></tr></thead>
           <tbody>
       <% rows.forEach(r => { const p = r.penghunian[0]; %>
         <tr>
           <td><a href="/admin/rumah/<%= r.id %>" class="fw-bold text-inherit"><%= r.kode %></a><% if (r.verifikasi === 'PERLU_VERIFIKASI') { %> <i class="ti ti-alert-triangle text-danger" data-bs-toggle="tooltip" title="Data perlu dicek"></i><% } %></td>
-          <td class="text-truncate" style="max-width:10rem"><div class="text-truncate"><%= p ? p.nama : '—' %></div><div class="small text-secondary"><% if (p && p.noWa) { %><i class="ti ti-brand-whatsapp text-success"></i> <%= p.noWa %><% } else { %>belum ada WA<% } %></div></td>
+          <td class="text-truncate" style="max-width:12rem"><% if (p && p.noWa) { %><i class="ti ti-brand-whatsapp text-success" data-bs-toggle="tooltip" title="<%= p.noWa %>"></i><% } else { %><i class="ti ti-brand-whatsapp text-secondary opacity-25" data-bs-toggle="tooltip" title="Belum ada WA"></i><% } %> <%= p ? p.nama : '—' %></td>
           <td><%- u.badgeKondisi(r.kondisi) %></td>
-          <td class="text-end money"><% if (r.tunggakan.sisa) { %><span class="text-danger fw-semibold"><%= u.rupiah(r.tunggakan.sisa) %></span><div class="small text-secondary"><%= r.tunggakan.bulan %> bulan</div><% } else { %><span class="text-secondary">—</span><% } %></td>
+          <td class="text-end money"><% if (r.tunggakan.sisa) { %><span class="text-danger fw-semibold"><%= u.rupiah(r.tunggakan.sisa) %></span> <span class="small text-secondary">(<%= r.tunggakan.bulan %> bln)</span><% } else { %><span class="text-secondary">—</span><% } %></td>
           <td class="text-end">
             <% if (can('pembayaran.input')) { %><a href="/admin/bayar/<%= r.id %>" class="btn btn-white btn-sm">Bayar</a><% } %>
             <a href="/admin/rumah/<%= r.id %>" class="btn btn-white btn-sm">Detail</a>

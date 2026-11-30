@@ -34,3 +34,10 @@ summary::-webkit-details-marker { display: none; }
 .month-strip span.ok { background: var(--ds-success-bg-subtle); color: var(--ds-success-text-emphasis); }
 
 @media print { #miniSidebar, .navbar-glass, footer, .no-print { display: none !important; } #content { margin: 0 !important; } }
+
+/* Tabel rapat: lebih banyak rumah terlihat tanpa scroll (Bayar Iuran, Data Warga) */
+.table-rapat > :not(caption) > * > * { padding: .3rem .6rem; font-size: .875rem; }
+.table-rapat > thead > tr > th { padding-top: .5rem; padding-bottom: .5rem; font-size: .75rem; }
+.table-rapat .btn-sm { padding: .1rem .5rem; font-size: .8rem; line-height: 1.4; }
+.table-rapat .badge { padding: .25em .5em; font-size: .72rem; }
+.table-rapat .form-check-input { margin-top: 0; }

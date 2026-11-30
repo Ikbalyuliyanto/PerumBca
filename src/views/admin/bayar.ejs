@@ -35,7 +35,7 @@
     <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>">
       <div class="card card-lg h-100">
         <div class="table-responsive">
-          <table class="table text-nowrap mb-0 table-centered table-hover">
+          <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
             <thead><tr><th style="width:2.5rem"></th><th>Rumah</th><th>Penghuni</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
             <tbody>
             <% rows.forEach(r => { const st = statusOf(r); const bisa = (st === 'BELUM' || st === 'SEBAGIAN') && can('pembayaran.input');
