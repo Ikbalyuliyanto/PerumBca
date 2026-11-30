@@ -5,7 +5,10 @@
    const dibayar = semua.filter(x => x.status === 'PAID').reduce((s, x) => s + x.nominal, 0); %>
 <div class="d-flex justify-content-between align-items-center mb-4 no-print">
   <a href="/admin/pengeluaran" class="btn btn-white"><i class="ti ti-chevron-left me-1"></i>Kembali</a>
-  <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
+  <div class="d-flex gap-2">
+    <a class="btn btn-white" href="?warga=<%= denganWarga ? 0 : 1 %>"><i class="ti ti-<%= denganWarga ? 'user-off' : 'users' %> me-1"></i><%= denganWarga ? 'Tanpa TTD warga' : 'Sertakan TTD warga' %></a>
+    <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
+  </div>
 </div>
 
 <div class="card card-lg laporan-blok mx-auto" style="max-width:52rem">
@@ -51,4 +54,21 @@
     <div class="small text-secondary text-end mt-4">Dicetak <%= u.tanggal(new Date()) %></div>
   </div>
 </div>
+<% if (denganWarga && warga.length) { %>
+<div class="card card-lg laporan-blok mx-auto mt-6 halaman-baru" style="max-width:52rem">
+  <div class="card-body p-6">
+    <div class="border-bottom pb-3 mb-3">
+      <div class="small text-secondary"><%= namaPerumahan %></div>
+      <h2 class="h5 mb-0">Tanda Tangan Warga — Mengetahui &amp; Menyetujui</h2>
+      <div class="small">Pengeluaran <b><%= p.nomor %> <%= p.kategori %></b> · total <b><%= u.rupiah(grand) %></b></div>
+    </div>
+    <table class="table table-bordered table-sm mb-0 ttd-warga">
+      <thead><tr><th style="width:2.5rem" class="text-center">No</th><th style="width:5rem">Rumah</th><th>Nama</th><th style="width:40%" class="text-center">Tanda tangan</th></tr></thead>
+      <tbody>
+        <% warga.forEach((w, i) => { %><tr><td class="text-center"><%= i + 1 %></td><td class="fw-semibold"><%= w.kode %></td><td><%= w.nama %></td><td class="<%= i % 2 ? 'text-end' : '' %> small text-secondary"><%= i + 1 %>.</td></tr><% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 <%- include('../partials/foot') %>

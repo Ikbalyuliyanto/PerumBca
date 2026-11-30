@@ -169,7 +169,13 @@ r.get("/pengeluaran/:id/cetak", requirePerm("pengeluaran.lihat"), async (req, re
     prisma.dana.findUnique({ where: { id: p.danaId } }),
     require("../../lib/settings").get("nama_perumahan"),
   ]);
-  res.render("admin/pengeluaran-cetak", { title: `Pengeluaran ${p.nomor}`, p, dana, namaPerumahan: nama, userMap: Object.fromEntries(users.map((x) => [x.id, x.nama])) });
+  let warga = [];
+  if (req.query.warga !== "0") {
+    const rumah = await prisma.rumah.findMany({ where: { aktif: true }, include: { blok: true, penghunian: { where: { selesai: null }, take: 1, orderBy: { mulai: "desc" } } } });
+    warga = rumah.filter((x) => x.penghunian[0]).sort((a, b) => a.blok.kode.localeCompare(b.blok.kode) || a.nomor.localeCompare(b.nomor, "id", { numeric: true }))
+      .map((x) => ({ kode: x.kode, nama: x.penghunian[0].nama }));
+  }
+  res.render("admin/pengeluaran-cetak", { title: `Pengeluaran ${p.nomor}`, p, dana, namaPerumahan: nama, warga, denganWarga: req.query.warga !== "0", userMap: Object.fromEntries(users.map((x) => [x.id, x.nama])) });
 });
 
 r.post('/pengeluaran', requirePerm('pengeluaran.ajukan'), upload.single('lampiran'), verifyCsrf, async (req, res) => {

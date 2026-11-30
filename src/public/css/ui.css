@@ -50,3 +50,5 @@ summary::-webkit-details-marker { display: none; }
   .laporan-blok table { font-size: 10pt; }
   @page { size: A4; margin: 12mm; }
 }
+.ttd-warga td { height: 2.4rem; vertical-align: middle; }
+@media print { .halaman-baru { break-before: page; margin-top: 0 !important; } }
