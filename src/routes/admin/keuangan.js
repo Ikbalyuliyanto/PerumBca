@@ -4,7 +4,7 @@ const express = require('express');
 const { z } = require('zod');
 const prisma = require('../../lib/prisma');
 const settings = require('../../lib/settings');
-const { AppError, isPeriode, periodeNow, addPeriode } = require('../../lib/util');
+const { AppError, isPeriode, periodeNow, addPeriode, rupiah } = require('../../lib/util');
 const { audit } = require('../../lib/audit');
 const { requirePerm, requireSuperAdmin } = require('../../middleware/auth');
 const { upload, saveFile } = require('../../middleware/upload');
@@ -118,9 +118,17 @@ r.get('/ledger', requirePerm('ledger.lihat'), async (req, res) => {
 });
 
 r.post('/ledger/saldo-awal', requirePerm('ledger.saldo_awal'), async (req, res) => {
-  const e = await ledger.setSaldoAwal({ danaId: Number(req.body.danaId), nominal: num(req.body.nominal), tanggal: tgl(req.body.tanggal), userId: req.user.id, keterangan: req.body.keterangan });
+  const danaId = req.body.danaId === 'AWAL' ? (await ledger.danaSaldoAwal()).id : Number(req.body.danaId);
+  const e = await ledger.setSaldoAwal({ danaId, nominal: num(req.body.nominal), tanggal: tgl(req.body.tanggal), userId: req.user.id, keterangan: req.body.keterangan });
   await audit(req, 'SALDO_AWAL', 'LedgerEntry', e.id, { danaId: e.danaId, nominal: e.nominal });
-  req.flash('success', 'Saldo awal dicatat.');
+  req.flash('success', `Deposit awal ${rupiah(e.nominal)} dicatat.`);
+  res.redirect('/admin/ledger');
+});
+
+r.post('/ledger/pindah', requirePerm('ledger.saldo_awal'), async (req, res) => {
+  const e = await ledger.pindahDana({ dariId: Number(req.body.dariId), keId: Number(req.body.keId), nominal: num(req.body.nominal), tanggal: tgl(req.body.tanggal), keterangan: String(req.body.keterangan || '').trim().slice(0, 200), userId: req.user.id });
+  await audit(req, 'PINDAH_DANA', 'LedgerEntry', e.id, { dariId: req.body.dariId, keId: req.body.keId, nominal: e.nominal });
+  req.flash('success', `Rp${e.nominal.toLocaleString('id-ID')} dipindahkan.`);
   res.redirect('/admin/ledger');
 });
 

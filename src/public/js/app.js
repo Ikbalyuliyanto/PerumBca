@@ -265,3 +265,20 @@
 
 // Tombol cetak
 document.querySelectorAll('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
+
+// Jenis iuran: hapus baris & nomori ulang centang "aktif" sesuai urutan baris saat kirim.
+(function () {
+  var form = document.getElementById('jenis-form');
+  if (!form) return;
+  var body = document.getElementById('komponen-body');
+  form.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hapus-komponen]');
+    if (!b) return;
+    if (body.querySelectorAll('tr').length <= 1) { alert('Minimal harus ada satu jenis iuran.'); return; }
+    var nama = (b.closest('tr').querySelector('input[name="nama"]') || {}).value || 'jenis iuran ini';
+    if (confirm('Hapus "' + nama + '"? Berlaku setelah klik Simpan. Tagihan lama tidak berubah.')) b.closest('tr').remove();
+  });
+  form.addEventListener('submit', function () {
+    body.querySelectorAll('tr').forEach(function (tr, i) { var cb = tr.querySelector('input[name="aktif"]'); if (cb) cb.value = String(i); });
+  }, true);
+})();

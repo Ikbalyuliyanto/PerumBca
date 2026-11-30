@@ -1,15 +1,15 @@
 <%- include('../partials/head') %>
 <% const k = keb ? keb.komponen : []; const edit = can('kebijakan.kelola'); %>
-<%- include('../partials/page-header', { heading: 'Jenis Iuran', sub: 'Daftar iuran bulanan. Perubahan berlaku mulai bulan yang dipilih; tagihan yang sudah dibuat tidak berubah.' }) %>
+<%- include('../partials/page-header', { heading: 'Jenis Iuran', sub: 'Daftar iuran bulanan. Tambah, ubah, atau hapus lalu Simpan — berlaku mulai bulan yang dipilih; tagihan yang sudah dibuat tidak berubah.' }) %>
   <a href="/admin/kebijakan" class="btn btn-white btn-sm"><i class="ti ti-history me-1"></i>Riwayat &amp; dana</a>
 </div>
 
 <div class="card card-lg" style="max-width:56rem">
-  <form method="post" action="/admin/jenis-iuran" data-confirm="Simpan jenis iuran?">
+  <form method="post" action="/admin/jenis-iuran" data-confirm="Simpan jenis iuran?" id="jenis-form">
     <%- include('../partials/csrf') %>
     <div class="table-responsive">
       <table class="table mb-0 table-centered">
-        <thead><tr><th>Nama iuran</th><th>Nominal / bulan</th><th>Masuk ke dana</th><th class="text-center">Aktif</th></tr></thead>
+        <thead><tr><th>Nama iuran</th><th>Nominal / bulan</th><th>Masuk ke dana</th><th class="text-center">Aktif</th><% if (edit) { %><th></th><% } %></tr></thead>
         <tbody id="komponen-body">
         <% k.forEach((c, i) => { %>
           <tr>
@@ -17,10 +17,11 @@
             <td><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" value="<%= c.nominal.toLocaleString('id-ID') %>" data-money class="form-control" inputmode="numeric" <%= edit ? '' : 'disabled' %>></div></td>
             <td><select name="dana" class="form-select" <%= edit ? '' : 'disabled' %>><% dana.forEach(d => { %><option value="<%= d.id %>" <%= d.id === c.danaId ? 'selected' : '' %>><%= d.nama %></option><% }) %></select></td>
             <td class="text-center"><input type="checkbox" class="form-check-input" name="aktif" value="<%= i %>" <%= c.aktif ? 'checked' : '' %> <%= edit ? '' : 'disabled' %>></td>
+            <% if (edit) { %><td class="text-end"><button type="button" class="btn btn-link text-danger p-1" data-hapus-komponen aria-label="Hapus <%= c.nama %>" title="Hapus"><i class="ti ti-trash"></i></button></td><% } %>
           </tr>
         <% }) %>
         </tbody>
-        <tfoot><tr><td class="fw-semibold">Total per bulan</td><td class="fw-bold money"><%= u.rupiah(k.filter(c => c.aktif).reduce((s, c) => s + c.nominal, 0)) %></td><td colspan="2"></td></tr></tfoot>
+        <tfoot><tr><td class="fw-semibold">Total per bulan</td><td class="fw-bold money"><%= u.rupiah(k.filter(c => c.aktif).reduce((s, c) => s + c.nominal, 0)) %></td><td colspan="<%= edit ? 3 : 2 %>"></td></tr></tfoot>
       </table>
     </div>
     <% if (edit) { %>
@@ -29,6 +30,7 @@
       <td><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money class="form-control" value="0" inputmode="numeric"></div></td>
       <td><select name="dana" class="form-select"><% dana.forEach(d => { %><option value="<%= d.id %>"><%= d.nama %></option><% }) %></select></td>
       <td class="text-center"><input type="checkbox" class="form-check-input" name="aktif" value="NEW" checked></td>
+      <td class="text-end"><button type="button" class="btn btn-link text-danger p-1" data-hapus-komponen aria-label="Hapus" title="Hapus"><i class="ti ti-trash"></i></button></td>
     </tr></template>
     <div class="action-bar">
       <button type="button" id="add-komponen" class="btn btn-white"><i class="ti ti-plus me-1"></i>Tambah jenis iuran</button>

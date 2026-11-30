@@ -59,4 +59,27 @@ async function koreksi(entryId, { userId, alasan }) {
   }, TX_OPTS);
 }
 
-module.exports = { saldoDana, saldoSatuDana, setSaldoAwal, entriManual, koreksi };
+/** Dana penampung deposit awal yang rinciannya belum diketahui (dibuat bila belum ada). */
+async function danaSaldoAwal() {
+  return prisma.dana.upsert({ where: { kode: "SALDO_AWAL" }, update: {}, create: { kode: "SALDO_AWAL", nama: "Saldo Awal (belum dirinci)" } });
+}
+
+/** Pindahkan uang antar dana: dua entri (keluar dari asal, masuk ke tujuan) dalam satu transaksi. */
+async function pindahDana({ dariId, keId, nominal, tanggal, keterangan, userId }) {
+  nominal = Number(nominal);
+  if (!Number.isInteger(nominal) || nominal <= 0) throw new AppError("Nominal tidak valid.");
+  if (!dariId || !keId || dariId === keId) throw new AppError("Pilih dana asal dan tujuan yang berbeda.");
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(42002, ${dariId}::int)`;
+    const saldo = await saldoSatuDana(tx, dariId);
+    if (saldo < nominal) throw new AppError(`Saldo dana asal tidak cukup (sisa Rp${saldo.toLocaleString("id-ID")}).`);
+    const [dari, ke] = await Promise.all([tx.dana.findUnique({ where: { id: dariId } }), tx.dana.findUnique({ where: { id: keId } })]);
+    const ket = keterangan || `Pindah dana ${dari.nama} → ${ke.nama}`;
+    const base = { nominal, jenis: "LAINNYA", sumberTipe: "PINDAH", tanggal: tanggal || new Date(), dibuatOlehId: userId };
+    const out = await tx.ledgerEntry.create({ data: { ...base, danaId: dariId, arah: "KELUAR", keterangan: `${ket} (ke ${ke.nama})` } });
+    await tx.ledgerEntry.create({ data: { ...base, danaId: keId, arah: "MASUK", sumberId: out.id, keterangan: `${ket} (dari ${dari.nama})` } });
+    return out;
+  }, TX_OPTS);
+}
+
+module.exports = { saldoDana, saldoSatuDana, setSaldoAwal, entriManual, koreksi, danaSaldoAwal, pindahDana };

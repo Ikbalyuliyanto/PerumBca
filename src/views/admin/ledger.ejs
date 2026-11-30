@@ -1,8 +1,9 @@
 <%- include('../partials/head') %>
-<% const belum = dana.filter(d => !sudahSaldoAwal.has(d.id)); %>
+<% const belum = dana.filter(d => !sudahSaldoAwal.has(d.id)); const adaAwal = dana.some(d => d.kode === 'SALDO_AWAL' && sudahSaldoAwal.has(d.id)); %>
 <%- include('../partials/page-header', { heading: 'Buku Kas', sub: 'Semua uang masuk dan keluar. Catatan tidak bisa diedit; kesalahan dikoreksi dengan entri pembalik.' }) %>
   <% if (can('ledger.saldo_awal')) { %><div class="d-flex gap-2">
-    <% if (belum.length) { %><button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#modal-saldo"><i class="ti ti-flag me-1"></i>Saldo awal</button><% } %>
+    <button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#modal-saldo"><i class="ti ti-flag me-1"></i>Deposit awal</button>
+    <% if (dana.length > 1) { %><button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#modal-pindah"><i class="ti ti-arrows-exchange me-1"></i>Pindah dana</button><% } %>
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-manual"><i class="ti ti-plus me-1"></i>Catat uang lain</button>
   </div><% } %>
 </div>
@@ -51,15 +52,36 @@
 <% } }) } %>
 
 <% if (can('ledger.saldo_awal')) { %>
-<% if (belum.length) { %>
-<div class="modal fade" id="modal-saldo" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/ledger/saldo-awal" data-confirm="Saldo awal hanya bisa diisi sekali per dana. Lanjutkan?"><%- include('../partials/csrf') %>
-  <div class="modal-header"><h5 class="modal-title">Saldo awal (sekali saja)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+<div class="modal fade" id="modal-saldo" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/ledger/saldo-awal" data-confirm="Deposit awal hanya bisa diisi sekali per dana dan tidak bisa diedit (koreksi lewat entri pembalik). Lanjutkan?"><%- include('../partials/csrf') %>
+  <div class="modal-header"><div><h5 class="modal-title mb-0">Deposit awal</h5><div class="small text-secondary">Uang yang sudah ada saat pembukuan dimulai.</div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
   <div class="modal-body">
-    <div class="mb-3"><label class="form-label">Dana</label><select name="danaId" class="form-select"><% belum.forEach(d => { %><option value="<%= d.id %>"><%= d.nama %></option><% }) %></select></div>
-    <div class="mb-3"><label class="form-label">Nominal</label><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money class="form-control" required inputmode="numeric"></div></div>
-    <div><label class="form-label">Tanggal mulai pembukuan</label><input type="date" name="tanggal" class="form-control" required></div>
+    <div class="mb-3"><label class="form-label">Total uang saat ini</label><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money class="form-control form-control-lg" required inputmode="numeric" placeholder="0"></div></div>
+    <div class="mb-3"><label class="form-label">Masuk ke</label><select name="danaId" class="form-select">
+      <% if (!adaAwal) { %><option value="AWAL" selected>Saldo Awal (belum dirinci)</option><% } %>
+      <% belum.filter(d => d.kode !== 'SALDO_AWAL').forEach(d => { %><option value="<%= d.id %>"><%= d.nama %></option><% }) %>
+    </select><div class="form-text">Rincian tidak diketahui? Pilih "Saldo Awal (belum dirinci)". Nanti bisa dipindah ke dana lain lewat <b>Pindah dana</b>.</div></div>
+    <div class="row g-3">
+      <div class="col-5"><label class="form-label">Tanggal</label><input type="date" name="tanggal" class="form-control" required value="2027-01-01"></div>
+      <div class="col-7"><label class="form-label">Keterangan</label><input name="keterangan" class="form-control" maxlength="200" value="Deposit awal pembukuan"></div>
+    </div>
   </div>
   <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Simpan</button></div>
+</form></div></div>
+<% if (dana.length > 1) { %>
+<div class="modal fade" id="modal-pindah" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/ledger/pindah" data-confirm="Pindahkan uang antar dana? Tercatat permanen di buku kas."><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Pindah dana</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body">
+    <div class="row g-3 mb-3">
+      <div class="col-6"><label class="form-label">Dari</label><select name="dariId" class="form-select"><% saldo.forEach(d => { %><option value="<%= d.id %>" <%= d.kode === 'SALDO_AWAL' ? 'selected' : '' %>><%= d.nama %> (<%= u.rupiah(d.saldo) %>)</option><% }) %></select></div>
+      <div class="col-6"><label class="form-label">Ke</label><select name="keId" class="form-select"><% saldo.filter(d => d.kode !== 'SALDO_AWAL').forEach(d => { %><option value="<%= d.id %>"><%= d.nama %></option><% }) %></select></div>
+    </div>
+    <div class="row g-3">
+      <div class="col-6"><label class="form-label">Nominal</label><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money class="form-control" required inputmode="numeric"></div></div>
+      <div class="col-6"><label class="form-label">Tanggal</label><input type="date" name="tanggal" class="form-control" required value="<%= new Date().toISOString().slice(0, 10) %>"></div>
+      <div class="col-12"><input name="keterangan" class="form-control" maxlength="200" placeholder="Keterangan (opsional)"></div>
+    </div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Pindahkan</button></div>
 </form></div></div>
 <% } %>
 <div class="modal fade" id="modal-manual" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/ledger/manual" data-confirm="Catatan buku kas tidak bisa diedit. Lanjutkan?"><%- include('../partials/csrf') %>
