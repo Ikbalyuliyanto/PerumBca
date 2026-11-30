@@ -3,7 +3,7 @@
 // Tagihan dibuat otomatis bila belum ada; uang dicatat sebagai pembayaran tunai
 // dengan alokasi tepat ke item yang dipilih (memakai inti posting yang sama).
 const prisma = require('../../lib/prisma');
-const { AppError, isPeriode } = require('../../lib/util');
+const { AppError, isPeriode, periodeNow } = require('../../lib/util');
 const iuran = require('../iuran/service');
 const bayar = require('./pembayaran');
 
@@ -68,4 +68,35 @@ async function ringkasanBulan(periode) {
   return { jenis, rumah: out };
 }
 
-module.exports = { bayarPilihan, ringkasanBulan, pastikanTagihan };
+/**
+ * Status iuran satu rumah per bulan × jenis untuk satu tahun.
+ * st: LUNAS | BELUM | SHEET (lunas menurut catatan lama) | BEBAS (tidak wajib).
+ */
+async function gridTahun(rumahId, tahun) {
+  const bulan = Array.from({ length: 12 }, (_, i) => `${tahun}-${String(i + 1).padStart(2, "0")}`);
+  const [tagihan, sheet, jenisAll, hist] = await Promise.all([
+    prisma.tagihan.findMany({ where: { rumahId, periode: { in: bulan } }, include: { items: true } }),
+    prisma.riwayatImpor.findMany({ where: { rumahId, periode: { in: bulan }, terbayar: true } }),
+    iuran.kebijakanBerlaku(periodeNow()),
+    iuran.riwayatRumah(rumahId),
+  ]);
+  const jenis = jenisAll ? jenisAll.komponen : [];
+  const grid = bulan.map((p) => {
+    const keb = hist.kebijakan(p);
+    const wajib = keb ? iuran.komponenWajib(hist.status(p), keb.komponen) : [];
+    const t = tagihan.find((x) => x.periode === p);
+    const sel = {};
+    for (const j of jenis) {
+      const it = t?.items.find((i) => i.kodeKomponen === j.kode);
+      const w = wajib.find((x) => x.kode === j.kode);
+      if (it) sel[j.kode] = { st: it.terbayar >= it.nominal ? "LUNAS" : "BELUM", nominal: it.nominal - it.terbayar };
+      else if (sheet.some((s) => s.periode === p && s.kodeKomponen === j.kode)) sel[j.kode] = { st: "SHEET" };
+      else if (w) sel[j.kode] = { st: "BELUM", nominal: w.nominal };
+      else sel[j.kode] = { st: "BEBAS" };
+    }
+    return { periode: p, sel };
+  });
+  return { jenis, grid };
+}
+
+module.exports = { bayarPilihan, ringkasanBulan, pastikanTagihan, gridTahun };

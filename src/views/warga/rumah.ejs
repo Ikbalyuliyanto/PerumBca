@@ -1,71 +1,147 @@
 <%- include('../partials/head') %>
-<div class="row justify-content-center"><div class="col-lg-8">
-  <div class="card card-lg p-5 mb-6">
-    <div class="d-flex justify-content-between align-items-start">
-      <div><div class="text-muted small"><%= s.nama_perumahan %></div><h1 class="h4 m-0">Rumah <%= rumah.kode %></h1><div><%= penghuni ? penghuni.nama : '' %></div></div>
-      <div class="text-end"><div class="small text-muted">Total tagihan</div><div class="fs-4 fw-semibold money <%= tg.total ? 'text-danger' : 'text-success' %>"><%= tg.total ? u.rupiah(tg.total) : 'Lunas' %></div></div>
+<% const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+   const sel = { LUNAS: ['✓', 'text-success', 'Lunas'], SHEET: ['✓', 'text-success', 'Lunas (catatan lama)'], BELUM: ['✗', 'text-danger', 'Belum'], BEBAS: ['–', 'text-secondary', 'Tidak wajib'] };
+   const kini = new Date().toISOString().slice(0, 7);
+   const tgl = (d) => d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); %>
+<div class="row justify-content-center"><div class="col-xl-9">
+
+  <!-- Ringkasan -->
+  <div class="card card-lg mb-6">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-4">
+      <div class="d-flex align-items-center gap-3">
+        <div class="icon-shape icon-xl rounded-circle bg-primary-subtle text-primary-emphasis"><i class="ti ti-home fs-2"></i></div>
+        <div><div class="small text-secondary"><%= s.nama_perumahan %></div><h1 class="h4 mb-0">Rumah <%= rumah.kode %></h1><div><%= penghuni ? penghuni.nama : '—' %></div></div>
+      </div>
+      <div class="text-end">
+        <div class="small text-secondary">Total tagihan</div>
+        <div class="fs-3 fw-bold money <%= tg.total ? 'text-danger' : 'text-success' %>"><%= tg.total ? u.rupiah(tg.total) : 'Lunas' %></div>
+        <div class="small text-secondary"><%- u.badgeKondisi(statusKini.kondisi) %> · wajib: <%= wajib.length ? wajib.map(w => w.nama).join(', ') : 'tidak ada' %></div>
+      </div>
     </div>
   </div>
 
-  <% if (tg.list.length) { %>
-  <div class="card card-lg p-5 mb-6">
-    <h2 class="h6">Tagihan belum lunas</h2>
-    <table class="table table-sm small mb-2"><thead><tr><th>Periode</th><th>Rincian</th><th class="text-end">Sisa</th></tr></thead><tbody>
-      <% tg.list.forEach(t => { %><tr><td><%= u.periodeLabel(t.periode) %></td><td><% t.items.forEach(i => { %><div><%= i.nama %>: <span class="money"><%= u.rupiah(i.nominal) %></span><% if (i.terbayar) { %> <span class="text-success">(dibayar <%= u.rupiah(i.terbayar) %>)</span><% } %></div><% }) %></td><td class="text-end money"><%= u.rupiah(t.total - t.terbayar) %></td></tr><% }) %>
-    </tbody></table>
-    <p class="small text-muted mb-0">Pembayaran dialokasikan ke tagihan paling lama terlebih dahulu.</p>
-  </div>
+  <div class="row g-6">
+    <div class="col-lg-7">
+      <!-- Status iuran setahun -->
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">Status iuran <%= tahun %></h5>
+          <div class="period-nav"><a href="?tahun=<%= tahun - 1 %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= tahun %></span><% if (tahun < tahunIni + 1) { %><a href="?tahun=<%= tahun + 1 %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a><% } %></div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 text-center align-middle">
+            <thead><tr><th class="text-start ps-4">Bulan</th><% jenis.forEach(j => { %><th class="small"><%= j.nama %></th><% }) %></tr></thead>
+            <tbody>
+            <% grid.forEach((g, i) => { %>
+              <tr class="<%= g.periode === kini ? 'table-active' : '' %> <%= g.periode > kini ? 'opacity-50' : '' %>">
+                <td class="text-start ps-4"><%= bln[i] %></td>
+                <% jenis.forEach(j => { const c = g.sel[j.kode]; const x = sel[c.st]; %><td class="fw-bold <%= x[1] %>" title="<%= x[2] %><%= c.st === 'BELUM' && c.nominal ? ' · ' + u.rupiah(c.nominal) : '' %>"><%= x[0] %></td><% }) %>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer bg-transparent small text-secondary"><span class="text-success fw-bold">✓</span> lunas · <span class="text-danger fw-bold">✗</span> belum · – tidak wajib</div>
+      </div>
 
-  <div class="card card-lg p-5 mb-6">
-    <h2 class="h6">Cara bayar</h2>
-    <% if (midtransOn) { %>
-      <button id="pay-midtrans" class="btn btn-primary mb-3" data-url="/r/<%= token %>/midtrans" data-csrf="<%= csrfToken %>"><i class="ti ti-credit-card"></i> Bayar online <%= u.rupiah(tg.total) %> (QRIS / VA / e-wallet)</button>
-    <% } %>
-    <div class="mb-2"><b>Transfer bank</b><div class="small" style="white-space:pre-line"><%= s.rekening_info %></div></div>
-    <form method="post" action="/r/<%= token %>/transfer" enctype="multipart/form-data" class="row g-2">
-      <%- include('../partials/csrf') %>
-      <div class="col-6"><label class="form-label small mb-0">Nominal ditransfer</label><input name="nominal" data-money class="form-control form-control-sm" value="<%= tg.total.toLocaleString('id-ID') %>" required></div>
-      <div class="col-6"><label class="form-label small mb-0">Tanggal transfer</label><input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0,10) %>"></div>
-      <div class="col-12"><label class="form-label small mb-0">Foto/PDF bukti transfer</label><input type="file" name="bukti" accept="image/*,application/pdf" class="form-control form-control-sm" required></div>
-      <div class="col-12"><input name="catatan" class="form-control form-control-sm" placeholder="Catatan (opsional)" maxlength="300"></div>
-      <div class="col-12"><button class="btn btn-outline-primary btn-sm">Kirim bukti transfer</button></div>
-    </form>
-    <p class="small text-muted mt-2 mb-0">Bayar tunai? Serahkan ke bendahara, pembayaran akan dicatat langsung.</p>
-  </div>
-  <% } %>
+      <!-- Tagihan & cara bayar -->
+      <% if (tg.list.length) { %>
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Tagihan belum lunas</h5></div>
+        <ul class="list-group list-group-flush">
+          <% tg.list.forEach(t => { %>
+          <li class="list-group-item px-4 d-flex justify-content-between gap-3">
+            <div><div class="fw-semibold"><%= u.periodeLabel(t.periode) %></div>
+              <div class="small text-secondary"><% t.items.filter(i => i.terbayar < i.nominal).forEach((i, k) => { %><%= k ? ', ' : '' %><%= i.nama %> <%= u.rupiah(i.nominal - i.terbayar) %><% }) %></div></div>
+            <div class="fw-semibold money text-danger"><%= u.rupiah(t.total - t.terbayar) %></div>
+          </li>
+          <% }) %>
+        </ul>
+        <div class="card-footer bg-transparent small text-secondary">Pembayaran dipakai untuk tagihan paling lama terlebih dahulu.</div>
+      </div>
 
-  <div class="card card-lg p-5 mb-6">
-    <h2 class="h6">Riwayat pembayaran</h2>
-    <table class="table table-sm small mb-0"><tbody>
-      <% riwayat.forEach(p => { %><tr><td><%= u.tanggal(p.tanggal) %></td><td><%= p.metode %></td><td class="money"><%= u.rupiah(p.nominal) %></td>
-        <td><%- u.badgeBayar(p.status) %><% if (p.alasanTolak) { %> <span class="text-muted"><%= p.alasanTolak %></span><% } %></td>
-        <td><% if (p.status === 'DIPOSTING') { %><a href="/r/<%= token %>/kuitansi/<%= p.id %>" target="_blank">kuitansi</a><% } %></td></tr><% }) %>
-      <% if (!riwayat.length) { %><tr><td class="text-muted">Belum ada.</td></tr><% } %>
-    </tbody></table>
-    <% if (lunas.length) { %><div class="small text-muted mt-2">Bulan lunas: <%= lunas.map(t => u.periodeLabel(t.periode)).join(', ') %></div><% } %>
-  </div>
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Cara bayar</h5></div>
+        <div class="card-body pt-0">
+          <% if (midtransOn) { %>
+            <button id="pay-midtrans" class="btn btn-primary w-100 mb-4" data-url="/r/<%= token %>/midtrans" data-csrf="<%= csrfToken %>"><i class="ti ti-credit-card me-1"></i>Bayar online <%= u.rupiah(tg.total) %> (QRIS / VA / e-wallet)</button>
+          <% } %>
+          <div class="mb-3"><div class="fw-semibold">Transfer bank</div><div class="small" style="white-space:pre-line"><%= s.rekening_info %></div></div>
+          <form method="post" action="/r/<%= token %>/transfer" enctype="multipart/form-data" class="row g-2">
+            <%- include('../partials/csrf') %>
+            <div class="col-6"><label class="form-label small mb-1">Nominal ditransfer</label><input name="nominal" data-money class="form-control" value="<%= tg.total.toLocaleString('id-ID') %>" required></div>
+            <div class="col-6"><label class="form-label small mb-1">Tanggal transfer</label><input type="date" name="tanggal" class="form-control" value="<%= new Date().toISOString().slice(0,10) %>"></div>
+            <div class="col-12"><label class="form-label small mb-1">Foto / PDF bukti transfer</label><input type="file" name="bukti" accept="image/*,application/pdf" class="form-control" required></div>
+            <div class="col-12"><input name="catatan" class="form-control" placeholder="Catatan (opsional)" maxlength="300"></div>
+            <div class="col-12"><button class="btn btn-outline-primary w-100"><i class="ti ti-upload me-1"></i>Kirim bukti transfer</button></div>
+          </form>
+          <p class="small text-secondary mt-3 mb-0">Bayar tunai? Serahkan ke bendahara, pembayaran langsung dicatat.</p>
+        </div>
+      </div>
+      <% } %>
 
-  <% if (publik) { %>
-  <div class="card card-lg p-5 mb-6">
-    <h2 class="h6">Ringkasan keuangan perumahan</h2>
-    <div class="row g-2"><% publik.dana.forEach(d => { %><div class="col-6"><div class="border rounded p-2 small"><div class="text-muted"><%= d.nama %></div><div class="fw-semibold money"><%= u.rupiah(d.saldo) %></div></div></div><% }) %></div>
-  </div>
-  <% } %>
+      <!-- Riwayat bayar -->
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Riwayat pembayaran</h5></div>
+        <ul class="list-group list-group-flush">
+          <% riwayat.forEach(p => { %>
+          <li class="list-group-item px-4 d-flex justify-content-between align-items-center gap-3">
+            <div><div class="fw-semibold money"><%= u.rupiah(p.nominal) %></div><div class="small text-secondary"><%= u.tanggal(p.tanggal) %> · <%= u.METODE[p.metode] || p.metode %><% if (p.alasanTolak) { %> · <%= p.alasanTolak %><% } %></div></div>
+            <div class="d-flex align-items-center gap-2"><%- u.badgeBayar(p.status) %><% if (p.status === 'DIPOSTING') { %><a class="btn btn-white btn-sm" href="/r/<%= token %>/kuitansi/<%= p.id %>" target="_blank" rel="noopener"><i class="ti ti-receipt"></i> Kuitansi</a><% } %></div>
+          </li>
+          <% }) %>
+          <% if (!riwayat.length) { %><li class="list-group-item px-4 text-secondary">Belum ada pembayaran.</li><% } %>
+        </ul>
+      </div>
+    </div>
 
-  <div class="card card-lg p-5 mb-6">
-    <h2 class="h6">Ubah data penghuni</h2>
-    <% if (pengajuan) { %><p class="small text-muted mb-0">Pengajuan Anda sedang menunggu persetujuan pengurus.</p>
-    <% } else { %>
-    <form method="post" action="/r/<%= token %>/pengajuan" class="row g-2">
-      <%- include('../partials/csrf') %>
-      <div class="col-md-5"><input name="nama" class="form-control form-control-sm" placeholder="Nama baru (kosongkan jika tetap)" maxlength="100"></div>
-      <div class="col-md-4"><input name="noWa" class="form-control form-control-sm" placeholder="No. WA baru" maxlength="20"></div>
-      <div class="col-md-3"><button class="btn btn-sm btn-white w-100">Ajukan</button></div>
-      <div class="col-12"><input name="alasan" class="form-control form-control-sm" placeholder="Alasan (mis. pindah/ganti nomor)" maxlength="300"></div>
-    </form>
-    <p class="small text-muted mt-1 mb-0">Blok dan nomor rumah tidak dapat diubah.</p>
-    <% } %>
+    <div class="col-lg-5">
+      <!-- Jadwal ronda -->
+      <% if (rondaList.length) { %>
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0"><i class="ti ti-calendar-event me-1"></i>Jadwal ronda</h5></div>
+        <div class="card-body pt-0">
+          <% rondaList.forEach(r => { %>
+            <% if (rondaList.length > 1) { %><div class="fw-semibold mb-1"><%= r.nama %></div><% } %>
+            <% if (r.penasihat && !r.tugas.length) { %><p class="small text-secondary">Penasihat regu (tidak ikut piket).</p><% } %>
+            <ul class="list-unstyled mb-3">
+              <% r.tugas.forEach(t => { %><li class="d-flex justify-content-between border-bottom py-2"><span><%= tgl(t.shift.tanggal) %></span><span class="small text-secondary">Regu <%= t.shift.regu.nomor %></span></li><% }) %>
+              <% if (!r.tugas.length && !r.penasihat) { %><li class="small text-secondary">Belum ada jadwal mendatang.</li><% } %>
+            </ul>
+            <a class="btn btn-white btn-sm w-100 mb-2" href="<%= r.url %>"><i class="ti ti-arrows-exchange me-1"></i>Lihat semua & tukar jadwal</a>
+          <% }) %>
+        </div>
+      </div>
+      <% } %>
+
+      <!-- Data saya -->
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Data saya</h5></div>
+        <div class="card-body pt-0">
+          <% if (penghuni) { %>
+          <form method="post" action="/r/<%= token %>/profil">
+            <%- include('../partials/csrf') %>
+            <div class="mb-3"><label class="form-label">Nama</label><input name="nama" class="form-control" value="<%= penghuni.nama %>" required minlength="2" maxlength="100"></div>
+            <div class="mb-3"><label class="form-label">No. WhatsApp</label><input name="noWa" class="form-control" value="<%= penghuni.noWa || '' %>" placeholder="08…" maxlength="20" inputmode="tel"><div class="form-text">Untuk menerima tagihan, kuitansi & info ronda.</div></div>
+            <div class="mb-3"><label class="form-label">Rumah</label><input class="form-control" value="<%= rumah.kode %>" disabled><div class="form-text">Blok & nomor rumah hanya bisa diubah pengurus.</div></div>
+            <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan</button>
+          </form>
+          <% } else { %><p class="text-secondary mb-0">Data penghuni belum ada. Hubungi pengurus.</p><% } %>
+        </div>
+      </div>
+
+      <!-- Kas perumahan -->
+      <% if (publik) { %>
+      <div class="card card-lg mb-6">
+        <div class="card-header border-bottom-0"><h5 class="mb-0">Kas perumahan</h5></div>
+        <ul class="list-group list-group-flush">
+          <% publik.dana.forEach(d => { %><li class="list-group-item px-4 d-flex justify-content-between"><span><%= d.nama %></span><span class="fw-semibold money"><%= u.rupiah(d.saldo) %></span></li><% }) %>
+          <li class="list-group-item px-4 d-flex justify-content-between fw-bold"><span>Total</span><span class="money"><%= u.rupiah(publik.total) %></span></li>
+        </ul>
+      </div>
+      <% } %>
+    </div>
   </div>
-  <p class="small text-muted text-center">Jangan bagikan link ini ke orang lain.</p>
+  <p class="small text-secondary text-center"><% if (!locals.user) { %>Link ini pribadi, jangan dibagikan.<% } %></p>
 </div></div>
 <%- include('../partials/foot') %>

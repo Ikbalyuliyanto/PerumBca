@@ -50,31 +50,7 @@ r.get('/bayar/:id', requirePerm('pembayaran.input', 'tagihan.lihat'), async (req
   const rumah = await prisma.rumah.findUnique({ where: { id: Number(req.params.id) || 0 }, include: { penghunian: { where: { selesai: null }, take: 1 } } });
   if (!rumah) throw new AppError('Rumah tidak ditemukan', 404);
   const tahun = Number(req.query.tahun) || Number(periodeNow().slice(0, 4));
-  const bulan = Array.from({ length: 12 }, (_, i) => `${tahun}-${String(i + 1).padStart(2, '0')}`);
-  const [tagihan, sheet, jenisAll] = await Promise.all([
-    prisma.tagihan.findMany({ where: { rumahId: rumah.id, periode: { in: bulan } }, include: { items: true } }),
-    prisma.riwayatImpor.findMany({ where: { rumahId: rumah.id, periode: { in: bulan }, terbayar: true } }),
-    iuran.kebijakanBerlaku(periodeNow()),
-  ]);
-  const hist = await iuran.riwayatRumah(rumah.id);
-  const jenis = jenisAll ? jenisAll.komponen : [];
-  const grid = [];
-  for (const p of bulan) {
-    const keb = hist.kebijakan(p);
-    const status = hist.status(p);
-    const wajib = keb ? iuran.komponenWajib(status, keb.komponen) : [];
-    const t = tagihan.find((x) => x.periode === p);
-    const sel = {};
-    for (const j of jenis) {
-      const it = t?.items.find((i) => i.kodeKomponen === j.kode);
-      const w = wajib.find((x) => x.kode === j.kode);
-      if (it) sel[j.kode] = { st: it.terbayar >= it.nominal ? 'LUNAS' : 'BELUM', nominal: it.nominal - it.terbayar };
-      else if (sheet.some((s) => s.periode === p && s.kodeKomponen === j.kode)) sel[j.kode] = { st: 'SHEET' };
-      else if (w) sel[j.kode] = { st: 'BELUM', nominal: w.nominal };
-      else sel[j.kode] = { st: 'BEBAS' };
-    }
-    grid.push({ periode: p, sel });
-  }
+  const { jenis, grid } = await cepat.gridTahun(rumah.id, tahun);
   res.render('admin/bayar-rumah', { title: `Bayar ${rumah.kode}`, rumah, tahun, jenis, grid });
 });
 
