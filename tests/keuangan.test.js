@@ -145,3 +145,19 @@ test('pengeluaran: tidak bisa setujui sendiri, approve belum mengurangi saldo, P
   await assert.rejects(pengeluaran.bayar(besar.id, { userId: D.bendahara.id, buktiFileId: f.id }), /tidak cukup/);
   await assert.rejects(pengeluaran.putuskan(besar.id, { userId: D.ketua.id, setuju: false, alasan: 'x' }), /PENDING/);
 });
+
+test('pengeluaran dengan rincian: total otomatis, tambah/hapus rincian sebelum disetujui', async () => {
+  const pg = require('../src/modules/keuangan/pengeluaran');
+  const dana = await prisma.dana.findFirst();
+  const user = await prisma.user.findFirst();
+  const p = await pg.buat({ danaId: dana.id, kategori: 'Pembangunan jalan', alasan: 'Jalan blok B', userId: user.id,
+    rincian: [{ nama: 'Beli semen', nominal: 650000 }, { nama: 'Beli batako', nominal: 600000 }, { nama: '', nominal: 0 }] });
+  assert.equal(p.nominal, 1250000);
+  await pg.tambahRincian(p.id, { nama: 'Makan pekerja', nominal: 150000 });
+  assert.equal((await prisma.pengeluaran.findUnique({ where: { id: p.id } })).nominal, 1400000);
+  const semen = await prisma.pengeluaranRincian.findFirst({ where: { pengeluaranId: p.id, nama: 'Beli semen' } });
+  await pg.hapusRincian(p.id, semen.id);
+  assert.equal((await prisma.pengeluaran.findUnique({ where: { id: p.id } })).nominal, 750000);
+  await prisma.pengeluaran.update({ where: { id: p.id }, data: { status: 'APPROVED' } });
+  await assert.rejects(pg.tambahRincian(p.id, { nama: 'Pasir', nominal: 1000 }), /sebelum pengeluaran disetujui/);
+});

@@ -149,7 +149,7 @@ r.post('/ledger/:id/koreksi', requireSuperAdmin, async (req, res) => {
 // ── Pengeluaran ──
 r.get('/pengeluaran', requirePerm('pengeluaran.lihat'), async (req, res) => {
   const [list, dana, saldo] = await Promise.all([
-    prisma.pengeluaran.findMany({ where: req.query.status ? { status: req.query.status } : {}, orderBy: { createdAt: 'desc' }, take: 200 }),
+    prisma.pengeluaran.findMany({ where: req.query.status ? { status: req.query.status } : {}, orderBy: { createdAt: 'desc' }, take: 200, include: { rincian: { orderBy: { urutan: 'asc' } } } }),
     prisma.dana.findMany({ where: { aktif: true } }),
     ledger.saldoDana(),
   ]);
@@ -160,10 +160,26 @@ r.get('/pengeluaran', requirePerm('pengeluaran.lihat'), async (req, res) => {
 r.post('/pengeluaran', requirePerm('pengeluaran.ajukan'), upload.single('lampiran'), verifyCsrf, async (req, res) => {
   const b = z.object({ danaId: z.coerce.number().int().positive(), kategori: z.string().trim().min(2).max(60), alasan: z.string().trim().min(3).max(500) }).parse(req.body);
   const f = await saveFile(req.file, { userId: req.user.id });
-  const p = await pengeluaran.buat({ ...b, nominal: num(req.body.nominal), lampiranFileId: f?.id || null, ajukan: req.body.ajukan === '1', userId: req.user.id });
+  const rn = [].concat(req.body.r_nama || []), rv = [].concat(req.body.r_nominal || []);
+  const rincian = rn.map((nama, i) => ({ nama, nominal: String(rv[i] || "").trim() ? num(rv[i]) : 0 }));
+  const p = await pengeluaran.buat({ ...b, rincian, nominal: rincian.some((x) => x.nominal > 0) ? 0 : num(req.body.nominal), lampiranFileId: f?.id || null, ajukan: req.body.ajukan === '1', userId: req.user.id });
   await audit(req, 'PENGELUARAN_BARU', 'Pengeluaran', p.id, { ...b, nominal: p.nominal, status: p.status });
   req.flash('success', `Pengeluaran ${p.nomor} disimpan (${p.status}).`);
   res.redirect('/admin/pengeluaran');
+});
+
+r.post("/pengeluaran/:id/rincian", requirePerm("pengeluaran.ajukan"), async (req, res) => {
+  await pengeluaran.tambahRincian(Number(req.params.id), { nama: req.body.nama, nominal: num(req.body.nominal) });
+  await audit(req, "PENGELUARAN_RINCIAN_TAMBAH", "Pengeluaran", req.params.id, { nama: req.body.nama });
+  req.flash("success", "Rincian ditambahkan.");
+  res.redirect("/admin/pengeluaran#p-" + Number(req.params.id));
+});
+
+r.post("/pengeluaran/:id/rincian/:rid/hapus", requirePerm("pengeluaran.ajukan"), async (req, res) => {
+  await pengeluaran.hapusRincian(Number(req.params.id), Number(req.params.rid));
+  await audit(req, "PENGELUARAN_RINCIAN_HAPUS", "Pengeluaran", req.params.id, { rincianId: req.params.rid });
+  req.flash("success", "Rincian dihapus.");
+  res.redirect("/admin/pengeluaran#p-" + Number(req.params.id));
 });
 
 r.post('/pengeluaran/:id/ajukan', requirePerm('pengeluaran.ajukan'), async (req, res) => {

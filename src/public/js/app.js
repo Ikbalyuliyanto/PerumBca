@@ -282,3 +282,46 @@ document.querySelectorAll('[data-print]').forEach(function (b) { b.addEventListe
     body.querySelectorAll('tr').forEach(function (tr, i) { var cb = tr.querySelector('input[name="aktif"]'); if (cb) cb.value = String(i); });
   }, true);
 })();
+
+// Rincian pengeluaran: tambah/hapus baris + total otomatis
+(function () {
+  var box = document.getElementById('rincian-rows');
+  if (!box) return;
+  var totalEl = document.getElementById('rincian-total');
+  function angka(v) { return Number(String(v || '').replace(/\D/g, '')) || 0; }
+  function hitung() {
+    var t = 0;
+    box.querySelectorAll('input[name="r_nominal"]').forEach(function (el) { t += angka(el.value); });
+    totalEl.textContent = 'Rp' + t.toLocaleString('id-ID');
+  }
+  function pasang(row) {
+    var m = row.querySelector('input[name="r_nominal"]');
+    m.addEventListener('input', function () { var d = m.value.replace(/\D/g, ''); m.value = d ? Number(d).toLocaleString('id-ID') : ''; hitung(); });
+  }
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hapus-rincian]');
+    if (!b) return;
+    var rows = box.querySelectorAll('.rincian-row');
+    var row = b.closest('.rincian-row');
+    if (rows.length > 1) row.remove(); else row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    hitung();
+  });
+  document.getElementById('tambah-rincian').addEventListener('click', function () {
+    var src = box.querySelector('.rincian-row');
+    var row = src.cloneNode(true);
+    row.querySelectorAll('input').forEach(function (i) { i.value = ''; i.placeholder = i.name === 'r_nama' ? 'Nama barang / keperluan' : '0'; });
+    box.appendChild(row);
+    pasang(row);
+    row.querySelector('input').focus();
+  });
+  box.querySelectorAll('.rincian-row').forEach(function (row) {
+    var m = row.querySelector('input[name="r_nominal"]');
+    m.removeAttribute('data-money');
+    pasang(row);
+  });
+  // Formulir: wajib ada minimal satu rincian terisi
+  box.closest('form').addEventListener('submit', function (e) {
+    var ok = Array.prototype.some.call(box.querySelectorAll('.rincian-row'), function (r) { return r.querySelector('[name="r_nama"]').value.trim() && angka(r.querySelector('[name="r_nominal"]').value) > 0; });
+    if (!ok) { e.preventDefault(); alert('Isi minimal satu rincian (nama dan nominal).'); }
+  });
+})();

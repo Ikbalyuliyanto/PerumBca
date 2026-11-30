@@ -378,6 +378,19 @@ model Pengeluaran {
   dibayarAt       DateTime?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
+  rincian         PengeluaranRincian[]
+}
+
+// Rincian belanja satu pengeluaran (mis. Pembangunan jalan: semen, batako, makan). Total = jumlah rincian.
+model PengeluaranRincian {
+  id            Int         @id @default(autoincrement())
+  pengeluaranId Int
+  nama          String
+  nominal       Int
+  urutan        Int         @default(0)
+  pengeluaran   Pengeluaran @relation(fields: [pengeluaranId], references: [id], onDelete: Cascade)
+
+  @@index([pengeluaranId])
 }
 
 // ───────────── Pendukung ─────────────

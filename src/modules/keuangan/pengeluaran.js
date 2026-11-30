@@ -6,14 +6,21 @@ const { AppError, nextNomor } = require('../../lib/util');
 const { saldoSatuDana } = require('./ledger');
 const { TX_OPTS } = require('./pembayaran');
 
-async function buat({ danaId, kategori, nominal, alasan, lampiranFileId, ajukan, userId }) {
-  nominal = Number(nominal);
+function rapikanRincian(rincian) {
+  return (rincian || []).filter((r) => r && String(r.nama || "").trim() && Number(r.nominal) > 0)
+    .map((r, i) => ({ nama: String(r.nama).trim().slice(0, 120), nominal: Number(r.nominal), urutan: i }));
+}
+
+async function buat({ danaId, kategori, nominal, alasan, lampiranFileId, ajukan, userId, rincian }) {
+  const rin = rapikanRincian(rincian);
+  if (rin.some((r) => !Number.isInteger(r.nominal))) throw new AppError("Nominal rincian tidak valid.");
+  nominal = rin.length ? rin.reduce((a, r) => a + r.nominal, 0) : Number(nominal);
   if (!Number.isInteger(nominal) || nominal <= 0) throw new AppError('Nominal tidak valid.');
   if (!alasan || !kategori) throw new AppError('Kategori dan alasan wajib diisi.');
   return prisma.$transaction(async (tx) => {
     const nomor = await nextNomor(tx, 'PGL');
     return tx.pengeluaran.create({
-      data: { nomor, danaId, kategori, nominal, alasan, lampiranFileId, dibuatOlehId: userId, status: ajukan ? 'PENDING' : 'DRAFT' },
+      data: { nomor, danaId, kategori, nominal, alasan, lampiranFileId, dibuatOlehId: userId, status: ajukan ? 'PENDING' : 'DRAFT', rincian: { create: rin } },
     });
   }, TX_OPTS);
 }
@@ -54,4 +61,34 @@ async function bayar(id, { userId, buktiFileId, tanggal }) {
 
 const batal = (id) => transisi(id, ['DRAFT', 'PENDING', 'APPROVED'], 'CANCELLED');
 
-module.exports = { buat, ajukan, putuskan, bayar, batal };
+// Rincian bisa ditambah/dihapus selama belum disetujui; total pengeluaran ikut dihitung ulang.
+const BISA_UBAH = ["DRAFT", "PENDING"];
+async function hitungUlang(tx, id) {
+  const agg = await tx.pengeluaranRincian.aggregate({ where: { pengeluaranId: id }, _sum: { nominal: true }, _count: true });
+  if (agg._count) await tx.pengeluaran.update({ where: { id }, data: { nominal: agg._sum.nominal } });
+}
+async function tambahRincian(id, { nama, nominal }) {
+  nama = String(nama || "").trim(); nominal = Number(nominal);
+  if (nama.length < 2) throw new AppError("Nama rincian minimal 2 huruf.");
+  if (!Number.isInteger(nominal) || nominal <= 0) throw new AppError("Nominal rincian tidak valid.");
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.pengeluaran.findUnique({ where: { id }, include: { _count: { select: { rincian: true } } } });
+    if (!p) throw new AppError("Pengeluaran tidak ditemukan.", 404);
+    if (!BISA_UBAH.includes(p.status)) throw new AppError("Rincian hanya bisa diubah sebelum pengeluaran disetujui.");
+    await tx.pengeluaranRincian.create({ data: { pengeluaranId: id, nama: nama.slice(0, 120), nominal, urutan: p._count.rincian } });
+    await hitungUlang(tx, id);
+  }, TX_OPTS);
+}
+async function hapusRincian(id, rincianId) {
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.pengeluaran.findUnique({ where: { id }, include: { _count: { select: { rincian: true } } } });
+    if (!p) throw new AppError("Pengeluaran tidak ditemukan.", 404);
+    if (!BISA_UBAH.includes(p.status)) throw new AppError("Rincian hanya bisa diubah sebelum pengeluaran disetujui.");
+    if (p._count.rincian <= 1) throw new AppError("Minimal harus ada satu rincian.");
+    const d = await tx.pengeluaranRincian.deleteMany({ where: { id: rincianId, pengeluaranId: id } });
+    if (!d.count) throw new AppError("Rincian tidak ditemukan.", 404);
+    await hitungUlang(tx, id);
+  }, TX_OPTS);
+}
+
+module.exports = { buat, ajukan, putuskan, bayar, batal, tambahRincian, hapusRincian };
