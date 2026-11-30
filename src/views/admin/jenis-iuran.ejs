@@ -2,9 +2,9 @@
 <% const edit = can('kebijakan.kelola');
    const total = list.reduce((s, c) => s + c.nominal, 0);
    const bulanField = (id) => `<div class="mt-3"><label class="form-label" for="${id}">Berlaku mulai bulan</label><input type="month" id="${id}" name="mulai" value="${bulanIni}" class="form-control" required><div class="form-text">Tagihan bulan sebelumnya tidak berubah.</div></div>`; %>
-<%- include('../partials/page-header', { heading: 'Jenis Iuran', sub: 'Master iuran bulanan: nama, nominal, dan dana tujuan uangnya.' }) %>
+<%- include('../partials/page-header', { heading: 'Jenis Iuran', sub: 'Iuran bulanan warga dan dana (tempat uangnya masuk), semua diatur di sini.' }) %>
   <div class="d-flex gap-2">
-    <a href="/admin/kebijakan" class="btn btn-white"><i class="ti ti-history me-1"></i>Riwayat &amp; dana</a>
+    <a href="/admin/kebijakan" class="btn btn-white"><i class="ti ti-history me-1"></i>Riwayat</a>
     <% if (edit) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#m-tambah"><i class="ti ti-plus me-1"></i>Tambah jenis iuran</button><% } %>
   </div>
 </div>
@@ -32,6 +32,33 @@
   </div>
 </div>
 
+
+<% const dipakai = new Set(list.map(c => c.danaId)); %>
+<div class="card card-lg mt-6" style="max-width:56rem">
+  <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center">
+    <div><h5 class="mb-0"><i class="ti ti-wallet me-1"></i>Dana</h5><div class="small text-secondary">Tempat uang iuran dikumpulkan. Satu dana bisa menampung beberapa iuran.</div></div>
+    <% if (edit) { %><button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#m-dana-baru"><i class="ti ti-plus me-1"></i>Tambah dana</button><% } %>
+  </div>
+  <div class="table-responsive">
+    <table class="table mb-0 table-centered table-hover">
+      <thead><tr><th>Nama dana</th><th>Dipakai oleh iuran</th><th>Tampil ke warga</th><% if (edit) { %><th></th><% } %></tr></thead>
+      <tbody>
+      <% dana.forEach(d => { const iu = list.filter(c => c.danaId === d.id); %>
+        <tr>
+          <td class="fw-semibold"><%= d.nama %></td>
+          <td><%= iu.length ? iu.map(c => c.nama).join(', ') : '—' %></td>
+          <td><%= d.publik ? 'Ya' : 'Tidak' %></td>
+          <% if (edit) { %><td class="text-end text-nowrap">
+            <button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#m-dana-<%= d.id %>">Ubah</button>
+            <% if (!dipakai.has(d.id)) { %><form method="post" action="/admin/jenis-iuran/dana/<%= d.id %>/hapus" class="d-inline" data-confirm="Hapus <%= d.nama %>?"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger" aria-label="Hapus <%= d.nama %>"><i class="ti ti-trash"></i></button></form><% } %>
+          </td><% } %>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <% if (terjadwal.length) { %>
 <div class="card card-lg mt-6" style="max-width:56rem">
   <div class="card-header border-bottom-0"><h5 class="mb-0"><i class="ti ti-clock me-1"></i>Perubahan terjadwal</h5></div>
@@ -45,7 +72,7 @@
 <% const isian = (c) => { %>
   <div class="mb-3"><label class="form-label">Nama iuran</label><input name="nama" class="form-control" required minlength="2" maxlength="60" value="<%= c ? c.nama : '' %>" placeholder="mis. Keamanan"></div>
   <div class="row g-3">
-    <div class="col-6"><label class="form-label">Dana masuk</label><select name="danaId" class="form-select"><% dana.forEach(d => { %><option value="<%= d.id %>" <%= c && c.danaId === d.id ? 'selected' : '' %>><%= d.nama %></option><% }) %></select></div>
+    <div class="col-6"><label class="form-label">Dana masuk</label><select name="danaId" class="form-select"><% dana.forEach(d => { %><option value="<%= d.id %>" <%= c && c.danaId === d.id ? 'selected' : '' %>><%= d.nama %></option><% }) %><option value="BARU" <%= !c && !dana.length ? 'selected' : '' %>>+ Dana baru (sesuai nama iuran)</option></select></div>
     <div class="col-6"><label class="form-label">Nominal / bulan</label><div class="input-group"><span class="input-group-text">Rp</span><input name="nominal" data-money class="form-control" inputmode="numeric" required value="<%= c ? c.nominal.toLocaleString('id-ID') : '' %>"></div></div>
   </div>
 <% } %>
@@ -54,6 +81,19 @@
   <div class="modal-body"><% isian(null) %><%- bulanField('mulai-baru') %></div>
   <div class="modal-footer"><button class="btn btn-primary">Simpan</button></div>
 </form></div></div>
+<div class="modal fade" id="m-dana-baru" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content" method="post" action="/admin/jenis-iuran/dana"><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Tambah dana</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body"><label class="form-label">Nama dana</label><input name="nama" class="form-control" required minlength="2" maxlength="60" placeholder="mis. Dana Keamanan"></div>
+  <div class="modal-footer"><button class="btn btn-primary">Simpan</button></div>
+</form></div></div>
+<% dana.forEach(d => { %>
+<div class="modal fade" id="m-dana-<%= d.id %>" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content" method="post" action="/admin/jenis-iuran/dana/<%= d.id %>/ubah"><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Ubah dana</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body"><label class="form-label">Nama dana</label><input name="nama" class="form-control" required minlength="2" maxlength="60" value="<%= d.nama %>">
+    <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="publik" id="pb-<%= d.id %>" <%= d.publik ? 'checked' : '' %>><label class="form-check-label" for="pb-<%= d.id %>">Saldo tampil ke warga</label></div></div>
+  <div class="modal-footer"><button class="btn btn-primary">Simpan</button></div>
+</form></div></div>
+<% }) %>
 <% list.forEach(c => { %>
 <div class="modal fade" id="m-ubah-<%= c.kode %>" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/jenis-iuran/<%= c.kode %>/ubah"><%- include('../partials/csrf') %>
   <div class="modal-header"><h5 class="modal-title">Ubah <%= c.nama %></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>

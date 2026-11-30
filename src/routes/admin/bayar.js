@@ -106,7 +106,7 @@ r.get("/jenis-iuran", requirePerm("kebijakan.lihat"), async (req, res) => {
 
 r.post("/jenis-iuran/tambah", requirePerm("kebijakan.kelola"), async (req, res) => {
   const b = iuranSchema.parse(req.body);
-  const baru = { kode: kodeDari(b.nama), nama: b.nama, nominal: angka(b.nominal), danaId: Number(b.danaId), aktif: true };
+  const baru = { kode: kodeDari(b.nama), nama: b.nama, nominal: angka(b.nominal), danaId: await danaDari(b.danaId, b.nama), aktif: true };
   await simpanVersi(b.mulai, (k) => [...k, baru], req.user.id);
   await audit(req, "JENIS_IURAN_TAMBAH", "Kebijakan", b.mulai, baru);
   req.flash("success", `${b.nama} ditambahkan, berlaku mulai ${b.mulai}.`);
@@ -116,9 +116,10 @@ r.post("/jenis-iuran/tambah", requirePerm("kebijakan.kelola"), async (req, res) 
 r.post("/jenis-iuran/:kode/ubah", requirePerm("kebijakan.kelola"), async (req, res) => {
   const b = iuranSchema.parse(req.body);
   const kode = String(req.params.kode);
+  const danaBaru = await danaDari(b.danaId, b.nama);
   await simpanVersi(b.mulai, (k) => {
     if (!k.some((x) => x.kode === kode)) throw new AppError("Jenis iuran tidak ditemukan di bulan itu.");
-    return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: Number(b.danaId) } : x));
+    return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: danaBaru } : x));
   }, req.user.id);
   await audit(req, "JENIS_IURAN_UBAH", "Kebijakan", b.mulai, { kode, ...b });
   req.flash("success", `${b.nama} diubah, berlaku mulai ${b.mulai}.`);
@@ -134,6 +135,52 @@ r.post("/jenis-iuran/:kode/hapus", requirePerm("kebijakan.kelola"), async (req, 
   }, req.user.id);
   await audit(req, "JENIS_IURAN_HAPUS", "Kebijakan", mulai, { kode });
   req.flash("success", `Jenis iuran dihapus mulai ${mulai}. Tagihan sebelumnya tidak berubah.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
+
+// ── Dana (tempat uang masuk) dikelola di halaman yang sama ──
+async function danaDari(danaId, namaIuran) {
+  if (danaId !== "BARU") return Number(danaId);
+  const nama = `Dana ${namaIuran}`;
+  let kode = kodeDari(namaIuran);
+  if (await prisma.dana.findUnique({ where: { kode } })) kode = (kode.slice(0, 15) + "_" + Date.now().toString(36).slice(-4)).toUpperCase();
+  return (await prisma.dana.create({ data: { kode, nama } })).id;
+}
+
+r.post("/jenis-iuran/dana", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const nama = z.string().trim().min(2, "Nama dana minimal 2 huruf").max(60).parse(req.body.nama);
+  let kode = kodeDari(nama);
+  if (await prisma.dana.findUnique({ where: { kode } })) kode = (kode.slice(0, 15) + "_" + Date.now().toString(36).slice(-4)).toUpperCase();
+  const d = await prisma.dana.create({ data: { kode, nama } });
+  await audit(req, "DANA_BARU", "Dana", d.id, { nama });
+  req.flash("success", `${nama} ditambahkan.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
+r.post("/jenis-iuran/dana/:id/ubah", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const nama = z.string().trim().min(2, "Nama dana minimal 2 huruf").max(60).parse(req.body.nama);
+  const d = await prisma.dana.update({ where: { id: Number(req.params.id) }, data: { nama, publik: req.body.publik === "on" } });
+  await audit(req, "DANA_UBAH", "Dana", d.id, { nama, publik: d.publik });
+  req.flash("success", `Dana diubah menjadi ${nama}.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
+r.post("/jenis-iuran/dana/:id/hapus", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const id = Number(req.params.id);
+  const d = await prisma.dana.findUnique({ where: { id }, include: { _count: { select: { ledger: true } } } });
+  if (!d) throw new AppError("Dana tidak ditemukan.", 404);
+  const dipakai = await prisma.komponenIuran.count({ where: { danaId: id, aktif: true, kebijakan: { berlakuMulai: { gte: periodeNow() } } } })
+    || (await iuran.kebijakanBerlaku(periodeNow()))?.komponen.some((k) => k.danaId === id);
+  if (dipakai) throw new AppError(`${d.nama} masih dipakai jenis iuran. Pindahkan iurannya ke dana lain dulu.`);
+  const kompLama = await prisma.komponenIuran.count({ where: { danaId: id } });
+  if (d._count.ledger || kompLama) {
+    await prisma.dana.update({ where: { id }, data: { aktif: false } });
+  } else {
+    await prisma.dana.delete({ where: { id } });
+  }
+  await audit(req, "DANA_HAPUS", "Dana", id, { nama: d.nama });
+  req.flash("success", `${d.nama} dihapus.`);
   res.redirect("/admin/jenis-iuran");
 });
 

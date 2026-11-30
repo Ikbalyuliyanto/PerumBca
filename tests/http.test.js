@@ -126,3 +126,25 @@ test('semua halaman admin & warga ter-render tanpa error (Super Admin)', async (
   const pid = post.location.split('/').pop();
   assert.equal((await c.req(`/admin/kuitansi/${pid}`)).status, 200);
 });
+
+test('jenis iuran: tambah iuran + dana baru, kelola dana di halaman yang sama, error tetap di halaman', async () => {
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const t = await c.csrf('/admin/jenis-iuran');
+  let r = await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: t, nama: 'Keamanan', nominal: '15.000', danaId: 'BARU', mulai: '2099-01' } });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  const d = await prisma.dana.findFirst({ where: { nama: 'Dana Keamanan' } });
+  assert.ok(d, 'dana baru dibuat');
+  const k = await prisma.komponenIuran.findFirst({ where: { kode: 'KEAMANAN', kebijakan: { berlakuMulai: '2099-01' } } });
+  assert.equal(k.nominal, 15000); assert.equal(k.danaId, d.id);
+  r = await c.req(`/admin/jenis-iuran/dana/${d.id}/ubah`, { method: 'POST', form: { _csrf: t, nama: 'Dana Satpam' } });
+  assert.equal((await prisma.dana.findUnique({ where: { id: d.id } })).nama, 'Dana Satpam');
+  const page = await c.req('/admin/jenis-iuran');
+  assert.equal(page.status, 200); assert.match(page.text, /Dana Satpam/);
+  // bulan sebelum jadwal → ditolak, kembali ke halaman jenis iuran (bukan dashboard)
+  r = await c.req('/admin/jenis-iuran/dana', { method: 'POST', form: { _csrf: t, nama: 'x' }, headers: {} });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  await prisma.kebijakan.deleteMany({ where: { berlakuMulai: '2099-01' } });
+  r = await c.req(`/admin/jenis-iuran/dana/${d.id}/hapus`, { method: 'POST', form: { _csrf: t } });
+  assert.equal(await prisma.dana.findUnique({ where: { id: d.id } }), null);
+});
