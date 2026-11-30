@@ -74,18 +74,27 @@ const kodeDari = (nama) => nama.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replac
 
 async function simpanVersi(mulai, ubah, userId) {
   if (!isPeriode(mulai)) throw new AppError("Bulan berlaku tidak valid.");
-  const nanti = await prisma.kebijakan.findFirst({ where: { berlakuMulai: { gt: mulai } } });
-  if (nanti) throw new AppError(`Sudah ada perubahan terjadwal mulai ${nanti.berlakuMulai}. Pilih bulan berlaku ${nanti.berlakuMulai} atau sesudahnya.`);
   const dasar = await prisma.kebijakan.findFirst({ where: { berlakuMulai: { lte: mulai } }, orderBy: { berlakuMulai: "desc" }, include: { komponen: { orderBy: { urutan: "asc" } } } });
-  let komponen = (dasar ? dasar.komponen.filter((k) => k.aktif) : []).map((k) => ({ kode: k.kode, nama: k.nama, nominal: k.nominal, danaId: k.danaId, aktif: true }));
-  komponen = ubah(komponen);
-  if (!komponen.length) throw new AppError("Minimal harus ada satu jenis iuran.");
-  if (new Set(komponen.map((k) => k.kode)).size !== komponen.length) throw new AppError("Nama jenis iuran sudah ada.");
-  const ada = await prisma.kebijakan.findUnique({ where: { berlakuMulai: mulai }, include: { _count: { select: { tagihan: true } } } });
-  if (ada && ada._count.tagihan > 0) throw new AppError(`Tagihan ${mulai} sudah dibuat. Pilih bulan berlaku berikutnya.`);
+  const salin = (keb) => (keb ? keb.komponen.filter((k) => k.aktif) : []).map((k) => ({ kode: k.kode, nama: k.nama, nominal: k.nominal, danaId: k.danaId, aktif: true }));
+  const cek = (komponen) => {
+    if (!komponen.length) throw new AppError("Minimal harus ada satu jenis iuran.");
+    if (new Set(komponen.map((k) => k.kode)).size !== komponen.length) throw new AppError("Nama jenis iuran sudah ada.");
+    return komponen;
+  };
+  const komponen = cek(ubah(salin(dasar)));
+  // Jadwal perubahan sesudahnya ikut diperbarui, supaya perubahan ini tidak hilang di bulan-bulan berikutnya.
+  const nanti = await prisma.kebijakan.findMany({ where: { berlakuMulai: { gt: mulai } }, orderBy: { berlakuMulai: "asc" }, include: { komponen: { orderBy: { urutan: "asc" } }, _count: { select: { tagihan: true } } } });
+  const ikut = nanti.map((v) => { let k = salin(v); try { k = cek(ubah(k)); } catch (e) { if (!(e instanceof AppError)) throw e; } return { v, k }; });
+  const semua = [{ mulai, k: komponen }, ...ikut.map((x) => ({ mulai: x.v.berlakuMulai, k: x.k }))];
+  for (const x of semua) {
+    const ada = await prisma.kebijakan.findUnique({ where: { berlakuMulai: x.mulai }, include: { _count: { select: { tagihan: true } } } });
+    if (ada && ada._count.tagihan > 0) throw new AppError(`Tagihan ${x.mulai} sudah dibuat. Pilih bulan berlaku berikutnya.`);
+  }
   await prisma.$transaction(async (tx) => {
-    if (ada) await tx.kebijakan.delete({ where: { id: ada.id } });
-    await tx.kebijakan.create({ data: { nama: `Jenis iuran ${mulai}`, berlakuMulai: mulai, createdById: userId, komponen: { create: komponen.map((k, i) => ({ ...k, urutan: i })) } } });
+    for (const x of semua) {
+      await tx.kebijakan.deleteMany({ where: { berlakuMulai: x.mulai } });
+      await tx.kebijakan.create({ data: { nama: `Jenis iuran ${x.mulai}`, berlakuMulai: x.mulai, createdById: userId, komponen: { create: x.k.map((k, i) => ({ ...k, urutan: i })) } } });
+    }
   });
   return komponen;
 }
@@ -118,7 +127,6 @@ r.post("/jenis-iuran/:kode/ubah", requirePerm("kebijakan.kelola"), async (req, r
   const kode = String(req.params.kode);
   const danaBaru = await danaDari(b.danaId, b.nama);
   await simpanVersi(b.mulai, (k) => {
-    if (!k.some((x) => x.kode === kode)) throw new AppError("Jenis iuran tidak ditemukan di bulan itu.");
     return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: danaBaru } : x));
   }, req.user.id);
   await audit(req, "JENIS_IURAN_UBAH", "Kebijakan", b.mulai, { kode, ...b });
@@ -130,7 +138,6 @@ r.post("/jenis-iuran/:kode/hapus", requirePerm("kebijakan.kelola"), async (req, 
   const mulai = String(req.body.mulai || "");
   const kode = String(req.params.kode);
   await simpanVersi(mulai, (k) => {
-    if (!k.some((x) => x.kode === kode)) throw new AppError("Jenis iuran tidak ditemukan di bulan itu.");
     return k.filter((x) => x.kode !== kode);
   }, req.user.id);
   await audit(req, "JENIS_IURAN_HAPUS", "Kebijakan", mulai, { kode });
