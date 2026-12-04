@@ -64,6 +64,7 @@
             <div class="form-label">Iuran yang wajib dibayar:</div>
             <% komp.forEach(k => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="komponenWajib" value="<%= k.kode %>" id="kw-<%= k.kode %>" data-kw <%= semuaWajib || (statusKini.komponenWajib || []).includes(k.kode) ? 'checked' : '' %>><label class="form-check-label" for="kw-<%= k.kode %>"><%= k.nama %></label></div><% }) %>
             <div class="form-text" data-kw-hint>Hilangkan centang iuran yang tidak diikuti (mis. urus sampah sendiri).</div>
+            <div class="form-text">Tagihan yang sudah terlanjur dibuat mulai bulan itu dan belum dibayar akan disesuaikan otomatis. Contoh: rumah ternyata kosong sejak 2 bulan lalu, pilih status Kosong mulai bulan itu, maka tunggakannya hilang.</div>
           </div>
           <button class="btn btn-white btn-sm">Simpan status</button>
         </form>

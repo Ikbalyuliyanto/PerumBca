@@ -5,7 +5,7 @@ const express = require('express');
 const { z } = require('zod');
 const prisma = require('../../lib/prisma');
 const settings = require('../../lib/settings');
-const { AppError, normWa, isPeriode, periodeNow } = require('../../lib/util');
+const { AppError, normWa, isPeriode, periodeNow, rupiah } = require('../../lib/util');
 const { audit } = require('../../lib/audit');
 const { requirePerm, requireSuperAdmin } = require('../../middleware/auth');
 const { uploadCsv } = require('../../middleware/upload');
@@ -115,8 +115,28 @@ r.post('/rumah/:id/status', requirePerm('rumah.kelola'), async (req, res) => {
     update: { kondisi: b.kondisi, komponenWajib, catatan: b.catatan || null, createdById: req.user.id },
     create: { rumahId, kondisi: b.kondisi, berlakuMulai: b.berlakuMulai, komponenWajib, catatan: b.catatan || null, createdById: req.user.id },
   });
-  await audit(req, 'STATUS_RUMAH', 'Rumah', rumahId, { ...b, komponenWajib });
-  req.flash('success', `Status rumah berlaku mulai ${b.berlakuMulai}. Tagihan yang sudah dibuat tidak berubah.`);
+  // Tagihan rumah ini yang sudah terlanjur dibuat mulai bulan itu & belum dibayar: dibuat ulang sesuai status baru
+  // (mis. rumah ternyata kosong → tunggakannya hilang). Yang sudah ada pembayaran tidak disentuh.
+  const lama = await prisma.tagihan.findMany({
+    where: { rumahId, periode: { gte: b.berlakuMulai }, status: { not: 'DIBATALKAN' } },
+    select: { id: true, periode: true, total: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: {} } } } } } },
+    orderBy: { periode: 'asc' },
+  });
+  const ulang = lama.filter((t) => t.terbayar === 0 && t._count.items === 0);
+  const tetap = lama.filter((t) => !ulang.includes(t));
+  if (ulang.length) await prisma.tagihan.deleteMany({ where: { id: { in: ulang.map((t) => t.id) } } });
+  let sisaBaru = 0;
+  for (const t of ulang) {
+    await iuran.generateTagihan(t.periode, { rumahIds: [rumahId] });
+    const baru = await prisma.tagihan.findFirst({ where: { rumahId, periode: t.periode }, select: { total: true } });
+    sisaBaru += baru ? baru.total : 0;
+  }
+  const sisaLama = ulang.reduce((s, t) => s + t.total, 0);
+  await audit(req, 'STATUS_RUMAH', 'Rumah', rumahId, { ...b, komponenWajib, tagihanDisesuaikan: ulang.map((t) => t.periode), sebelum: sisaLama, sesudah: sisaBaru });
+  let pesan = `Status rumah berlaku mulai ${b.berlakuMulai}.`;
+  if (ulang.length) pesan += ` Tagihan ${ulang.map((t) => t.periode).join(', ')} disesuaikan: ${rupiah(sisaLama)} → ${rupiah(sisaBaru)}.`;
+  if (tetap.length) pesan += ` Tagihan ${tetap.map((t) => t.periode).join(', ')} sudah ada pembayaran, jadi tidak diubah.`;
+  req.flash('success', pesan);
   res.redirect(`/admin/rumah/${rumahId}`);
 });
 

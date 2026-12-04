@@ -8,7 +8,8 @@ const link = require('../src/modules/warga/link');
 const { PERMISSIONS, ROLES } = require('../src/config/permissions');
 const iuran = require('../src/modules/iuran/service');
 
-let server, base, D;
+let server, base, D, superC;
+async function superClient() { if (!superC) { superC = new Client(); await superC.login('super', 'rahasia-sekali-123'); } return superC; }
 
 class Client {
   constructor() { this.cookie = ''; }
@@ -193,6 +194,20 @@ test('jenis iuran: ubah bulan yang tagihannya sudah dibuat tapi belum dibayar �
   await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2097-01' } } });
 });
 
+test('status rumah KOSONG mundur 2 bulan → tunggakan yang belum dibayar hilang', async () => {
+  const c = await superClient();
+  await iuran.generateTagihan('2096-01');
+  await iuran.generateTagihan('2096-02');
+  const t1 = await prisma.tagihan.findFirst({ where: { periode: '2096-01', total: { gt: 0 } } });
+  const rid = t1.rumahId;
+  const tok = await c.csrf(`/admin/rumah/${rid}`);
+  const r = await c.req(`/admin/rumah/${rid}/status`, { method: 'POST', form: { _csrf: tok, kondisi: 'KOSONG', berlakuMulai: '2096-01' } });
+  assert.equal(r.location, `/admin/rumah/${rid}`);
+  assert.equal(await prisma.tagihan.count({ where: { rumahId: rid, periode: { in: ['2096-01', '2096-02'] }, total: { gt: 0 } } }), 0);
+  await prisma.tagihan.deleteMany({ where: { periode: { gte: '2096-01' } } });
+  await prisma.statusRumah.deleteMany({ where: { berlakuMulai: { gte: '2096-01' } } });
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');
@@ -224,8 +239,7 @@ test('cetak satu pengeluaran: rincian + tambahan + total', async () => {
 });
 
 test('dana: hapus dana berriwayat → nonaktif, bisa diaktifkan lagi; tanpa riwayat → hapus permanen', async () => {
-  const c = new Client();
-  await c.login('super', 'rahasia-sekali-123');
+  const c = await superClient();
   const t = await c.csrf('/admin/jenis-iuran');
   const d = await prisma.dana.create({ data: { kode: 'UJI_RIWAYAT', nama: 'Dana Uji Riwayat' } });
   const user = await prisma.user.findFirst({ where: { username: 'super' } });
