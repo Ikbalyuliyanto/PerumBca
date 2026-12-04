@@ -204,6 +204,12 @@ test('status rumah KOSONG mundur 2 bulan → tunggakan yang belum dibayar hilang
   const r = await c.req(`/admin/rumah/${rid}/status`, { method: 'POST', form: { _csrf: tok, kondisi: 'KOSONG', berlakuMulai: '2096-01' } });
   assert.equal(r.location, `/admin/rumah/${rid}`);
   assert.equal(await prisma.tagihan.count({ where: { rumahId: rid, periode: { in: ['2096-01', '2096-02'] }, total: { gt: 0 } } }), 0);
+  // Februari ternyata sudah kembali & bayar lagi → tagihan Februari muncul lagi, Januari tetap bebas.
+  const komp = (await iuran.kebijakanBerlaku('2096-02')).komponen.map((k) => k.kode);
+  const r2 = await c.req(`/admin/rumah/${rid}/status`, { method: 'POST', form: [['_csrf', tok], ['kondisi', 'AKTIF'], ['berlakuMulai', '2096-02'], ...komp.map((k) => ['komponenWajib', k])] });
+  const feb = await prisma.tagihan.findFirst({ where: { rumahId: rid, periode: '2096-02' } });
+  assert.ok(feb && feb.total === t1.total);
+  assert.equal(await prisma.tagihan.count({ where: { rumahId: rid, periode: '2096-01', total: { gt: 0 } } }), 0);
   await prisma.tagihan.deleteMany({ where: { periode: { gte: '2096-01' } } });
   await prisma.statusRumah.deleteMany({ where: { berlakuMulai: { gte: '2096-01' } } });
 });

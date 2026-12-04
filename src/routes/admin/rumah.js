@@ -125,16 +125,24 @@ r.post('/rumah/:id/status', requirePerm('rumah.kelola'), async (req, res) => {
   const ulang = lama.filter((t) => t.terbayar === 0 && t._count.items === 0);
   const tetap = lama.filter((t) => !ulang.includes(t));
   if (ulang.length) await prisma.tagihan.deleteMany({ where: { id: { in: ulang.map((t) => t.id) } } });
+  // Bulan yang perlu dibuat ulang: yang tadi dihapus + bulan yang sudah ditagihkan ke rumah lain tapi rumah ini
+  // belum punya tagihan (mis. dulu kosong, sekarang ditempati lagi).
+  const sudahDibuat = await prisma.tagihan.findMany({ where: { periode: { gte: b.berlakuMulai } }, distinct: ['periode'], select: { periode: true } });
+  const punyaTetap = new Set(tetap.map((t) => t.periode));
+  const periodeUlang = [...new Set([...ulang.map((t) => t.periode), ...sudahDibuat.map((x) => x.periode)])].filter((p) => !punyaTetap.has(p)).sort();
   let sisaBaru = 0;
-  for (const t of ulang) {
-    await iuran.generateTagihan(t.periode, { rumahIds: [rumahId] });
-    const baru = await prisma.tagihan.findFirst({ where: { rumahId, periode: t.periode }, select: { total: true } });
+  const berubah = [];
+  for (const p of periodeUlang) {
+    await iuran.generateTagihan(p, { rumahIds: [rumahId] });
+    const baru = await prisma.tagihan.findFirst({ where: { rumahId, periode: p, status: { not: 'DIBATALKAN' } }, select: { total: true } });
+    const lamaT = ulang.find((t) => t.periode === p);
+    if ((baru ? baru.total : 0) !== (lamaT ? lamaT.total : 0)) berubah.push(p);
     sisaBaru += baru ? baru.total : 0;
   }
   const sisaLama = ulang.reduce((s, t) => s + t.total, 0);
-  await audit(req, 'STATUS_RUMAH', 'Rumah', rumahId, { ...b, komponenWajib, tagihanDisesuaikan: ulang.map((t) => t.periode), sebelum: sisaLama, sesudah: sisaBaru });
+  await audit(req, 'STATUS_RUMAH', 'Rumah', rumahId, { ...b, komponenWajib, tagihanDisesuaikan: berubah, sebelum: sisaLama, sesudah: sisaBaru });
   let pesan = `Status rumah berlaku mulai ${b.berlakuMulai}.`;
-  if (ulang.length) pesan += ` Tagihan ${ulang.map((t) => t.periode).join(', ')} disesuaikan: ${rupiah(sisaLama)} → ${rupiah(sisaBaru)}.`;
+  if (berubah.length) pesan += ` Tagihan ${berubah.join(', ')} disesuaikan: ${rupiah(sisaLama)} → ${rupiah(sisaBaru)}.`;
   if (tetap.length) pesan += ` Tagihan ${tetap.map((t) => t.periode).join(', ')} sudah ada pembayaran, jadi tidak diubah.`;
   req.flash('success', pesan);
   res.redirect(`/admin/rumah/${rumahId}`);
