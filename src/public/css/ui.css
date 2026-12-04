@@ -52,3 +52,31 @@ summary::-webkit-details-marker { display: none; }
 }
 .ttd-warga td { height: 2.4rem; vertical-align: middle; }
 @media print { .halaman-baru { break-before: page; margin-top: 0 !important; } }
+
+/* Laporan bergaya dokumen RT: rapat, sederhana, bergaris */
+.doc-laporan { background: #fff; color: #111; max-width: 50rem; margin: 0 auto; padding: 2rem 2.25rem; border: 1px solid var(--ds-gray-200, #e5e7eb); border-radius: .5rem; font-size: .875rem; line-height: 1.35; }
+.doc-kop { text-align: center; border-bottom: 3px double #111; padding-bottom: .6rem; margin-bottom: 1rem; }
+.doc-judul { font-weight: 700; font-size: 1.1rem; letter-spacing: .03em; }
+.doc-sub { font-weight: 600; }
+.doc-tabel { width: 100%; border-collapse: collapse; margin-bottom: .75rem; }
+.doc-tabel td, .doc-tabel th { padding: .2rem .45rem; vertical-align: top; }
+.doc-tabel .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.doc-tabel .c { text-align: center; }
+.doc-tabel .tgl { color: #666; font-size: .78em; }
+.doc-tabel .kosong { color: #888; font-style: italic; }
+.doc-tabel .merah { color: #b91c1c; font-weight: 600; }
+.doc-bagian td { font-weight: 700; padding-top: .6rem; }
+.doc-jumlah td { font-weight: 600; border-top: 1px solid #111; }
+.doc-akhir td { font-weight: 700; border-top: 2px solid #111; border-bottom: 3px double #111; padding: .4rem .45rem; font-size: 1.02em; }
+.doc-tabel.garis th, .doc-tabel.garis td { border: 1px solid #bbb; }
+.doc-tabel.garis thead th { background: #f1f3f5; font-weight: 600; }
+.doc-tabel.garis tfoot td { font-weight: 700; background: #f8f9fa; }
+.doc-tabel.garis tr.sub td { color: #555; font-size: .85em; border-top-style: dotted; }
+.doc-catatan { font-size: .8rem; color: #444; margin-bottom: 1rem; }
+.doc-ttd { margin-top: 1.75rem; }
+.doc-ttd .tempat { text-align: right; margin-bottom: .25rem; }
+.doc-ttd .kolom { display: flex; justify-content: space-between; text-align: center; }
+.doc-ttd .kolom > div { width: 40%; }
+.doc-ttd .garis-ttd { height: 4rem; border-bottom: 1px solid #111; margin: 0 1.5rem; }
+@media (max-width: 576px) { .doc-laporan { padding: 1rem; font-size: .8rem; } }
+@media print { .doc-laporan { border: 0; padding: 0; max-width: none; font-size: 10.5pt; } }

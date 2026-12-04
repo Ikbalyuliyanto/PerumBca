@@ -1,85 +1,98 @@
 <%- include('../partials/head') %>
-<% const T = d.total; const tgl = (x) => u.tanggal(x);
-   const tampil = (k) => !bagian || bagian === k; %>
-<%- include('../partials/page-header', { heading: 'Laporan Tahunan ' + d.tahun, sub: namaPerumahan + ' · pembayaran, pengeluaran, dan saldo dana selama setahun.' }) %>
-  <div class="d-flex flex-wrap gap-2 no-print">
+<% const S = d.sederhana; const T = d.total; const rp = (n) => u.rupiah(n);
+   const tglPendek = (x) => new Date(x).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' });
+   const bag = bagian || 'laporan'; %>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 no-print">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     <div class="period-nav"><a href="?tahun=<%= d.tahun - 1 %>&bagian=<%= bagian %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= d.tahun %></span><% if (d.tahun < tahunIni) { %><a href="?tahun=<%= d.tahun + 1 %>&bagian=<%= bagian %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a><% } %></div>
-    <a class="btn btn-white" href="?tahun=<%= d.tahun %>&format=xlsx"><i class="ti ti-download me-1"></i>Unduh Excel</a>
-    <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
+    <ul class="nav nav-pills gap-1">
+      <% [['', 'Laporan'], ['pembayaran', 'Rincian iuran'], ['pengeluaran', 'Rincian pengeluaran'], ['rumah', 'Tunggakan']].forEach(([k, l]) => { %>
+      <li class="nav-item"><a class="nav-link py-1 px-3 <%= bagian === k ? 'active' : '' %>" href="?tahun=<%= d.tahun %>&bagian=<%= k %>"><%= l %></a></li>
+      <% }) %>
+    </ul>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-white btn-sm" href="?tahun=<%= d.tahun %>&format=xlsx"><i class="ti ti-download me-1"></i>Excel</a>
+    <button class="btn btn-primary btn-sm" data-print><i class="ti ti-printer me-1"></i>Cetak / PDF</button>
   </div>
 </div>
 
-<ul class="nav nav-pills gap-1 mb-4 no-print">
-  <% [['', 'Semua'], ['ringkasan', 'Ringkasan'], ['pembayaran', 'Pembayaran'], ['pengeluaran', 'Pengeluaran'], ['rumah', 'Tagihan per rumah']].forEach(([k, l]) => { %>
-  <li class="nav-item"><a class="nav-link py-1 px-3 <%= bagian === k ? 'active' : '' %>" href="?tahun=<%= d.tahun %>&bagian=<%= k %>"><%= l %></a></li>
-  <% }) %>
-</ul>
-<p class="small text-secondary no-print mb-6">Tip: di jendela cetak pilih <b>"Simpan sebagai PDF"</b> untuk menyimpan laporan sebagai file.</p>
+<div class="doc-laporan">
+  <div class="doc-kop">
+    <div class="doc-judul"><%= bag === 'laporan' ? 'LAPORAN KEUANGAN' : bag === 'pembayaran' ? 'RINCIAN PENERIMAAN IURAN' : bag === 'pengeluaran' ? 'RINCIAN PENGELUARAN' : 'DAFTAR TAGIHAN & TUNGGAKAN' %></div>
+    <div class="doc-sub"><%= namaPerumahan.toUpperCase() %></div>
+    <div>Periode 1 Januari – 31 Desember <%= d.tahun %></div>
+  </div>
 
-<div class="d-none d-print-block mb-4"><h2 class="h4 mb-0">Laporan Keuangan <%= namaPerumahan %> — Tahun <%= d.tahun %></h2><div class="small">Dicetak <%= u.tanggal(new Date()) %></div></div>
+  <% if (bag === 'laporan') { %>
+  <table class="doc-tabel">
+    <colgroup><col style="width:2.2rem"><col><col style="width:9rem"><col style="width:9rem"></colgroup>
+    <tr class="doc-bagian"><td>I.</td><td colspan="2">SALDO AWAL</td><td class="r"><%= rp(S.saldoAwal) %></td></tr>
 
-<% if (tampil('ringkasan')) { %>
-<div class="card card-lg mb-6 laporan-blok">
-  <div class="card-header border-bottom-0"><h5 class="mb-0">Ringkasan dana</h5></div>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th class="ps-4">Dana</th><th class="text-end">Saldo awal</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th><th class="text-end pe-4">Saldo akhir</th></tr></thead>
-    <tbody><% d.rekapDana.forEach(x => { %><tr><td class="ps-4"><%= x.nama %></td><td class="text-end money"><%= u.rupiah(x.saldoAwal) %></td><td class="text-end money text-success"><%= u.rupiah(x.masuk) %></td><td class="text-end money text-danger"><%= u.rupiah(x.keluar) %></td><td class="text-end money pe-4 fw-semibold"><%= u.rupiah(x.saldoAkhir) %></td></tr><% }) %></tbody>
-    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.saldoAwal) %></td><td class="text-end money"><%= u.rupiah(T.masuk) %></td><td class="text-end money"><%= u.rupiah(T.keluar) %></td><td class="text-end money pe-4"><%= u.rupiah(T.saldoAkhir) %></td></tr></tfoot>
-  </table></div>
-</div>
+    <tr class="doc-bagian"><td>II.</td><td colspan="3">PEMASUKAN</td></tr>
+    <% S.pemasukan.forEach((r, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= r.nama %></td><td class="r"><%= rp(r.nominal) %></td><td></td></tr><% }) %>
+    <% if (!S.pemasukan.length) { %><tr><td></td><td class="kosong">Tidak ada pemasukan</td><td></td><td></td></tr><% } %>
+    <tr class="doc-jumlah"><td></td><td>Jumlah pemasukan</td><td></td><td class="r"><%= rp(S.totalMasuk) %></td></tr>
 
-<div class="card card-lg mb-6 laporan-blok">
-  <div class="card-header border-bottom-0"><h5 class="mb-0">Arus kas per bulan</h5></div>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th class="ps-4">Bulan</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th><th class="text-end pe-4">Selisih</th></tr></thead>
-    <tbody><% d.bulanan.forEach(x => { %><tr><td class="ps-4"><%= x.nama %></td><td class="text-end money"><%= x.masuk ? u.rupiah(x.masuk) : '—' %></td><td class="text-end money"><%= x.keluar ? u.rupiah(x.keluar) : '—' %></td><td class="text-end money pe-4 <%= x.masuk - x.keluar < 0 ? 'text-danger' : '' %>"><%= x.masuk || x.keluar ? u.rupiah(x.masuk - x.keluar) : '—' %></td></tr><% }) %></tbody>
-    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.masuk) %></td><td class="text-end money"><%= u.rupiah(T.keluar) %></td><td class="text-end money pe-4"><%= u.rupiah(T.masuk - T.keluar) %></td></tr></tfoot>
-  </table></div>
-</div>
-<% } %>
+    <tr class="doc-bagian"><td>III.</td><td colspan="3">PENGELUARAN</td></tr>
+    <% S.pengeluaran.forEach((r, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= r.nama %> <span class="tgl"><%= tglPendek(r.tanggal) %></span></td><td class="r"><%= rp(r.nominal) %></td><td></td></tr><% }) %>
+    <% if (!S.pengeluaran.length) { %><tr><td></td><td class="kosong">Tidak ada pengeluaran</td><td></td><td></td></tr><% } %>
+    <tr class="doc-jumlah"><td></td><td>Jumlah pengeluaran</td><td></td><td class="r">(<%= rp(S.totalKeluar) %>)</td></tr>
 
-<% if (tampil('pembayaran')) { %>
-<div class="card card-lg mb-6 laporan-blok">
-  <div class="card-header border-bottom-0 d-flex justify-content-between"><h5 class="mb-0">Pembayaran iuran warga</h5><span class="small text-secondary"><%= d.bayar.length %> pembayaran</span></div>
-  <div class="table-responsive"><table class="table table-sm mb-0 table-rapat">
-    <thead><tr><th class="ps-4">Tanggal</th><th>No.</th><th>Rumah</th><th>Nama</th><th>Metode</th><th>Untuk bulan</th><th class="text-end pe-4">Nominal</th></tr></thead>
+    <tr class="doc-akhir"><td>IV.</td><td colspan="2">SALDO AKHIR (I + II − III)</td><td class="r"><%= rp(S.saldoAkhir) %></td></tr>
+  </table>
+
+  <div class="doc-catatan">
+    <b>Saldo akhir tersimpan di:</b>
+    <% d.rekapDana.filter(x => x.saldoAkhir).forEach((x, i) => { %><%= i ? ' · ' : ' ' %><%= x.nama %> <%= rp(x.saldoAkhir) %><% }) %>
+  </div>
+  <% } %>
+
+  <% if (bag === 'pembayaran') { %>
+  <table class="doc-tabel garis">
+    <thead><tr><th class="c">No</th><th>Tanggal</th><th>Rumah</th><th>Nama</th><th>Untuk bulan</th><th>Cara</th><th class="r">Jumlah</th></tr></thead>
     <tbody>
-      <% d.bayar.forEach(x => { %><tr><td class="ps-4 text-nowrap"><%= tgl(x.tanggal) %></td><td class="small"><%= x.nomor %></td><td class="fw-semibold"><%= x.rumah %></td><td><%= x.nama %></td><td><%= x.metode %></td><td class="small"><%= x.untuk ? x.untuk.split(', ').map(p => u.periodeLabel(p)).join(', ') : '—' %></td><td class="text-end money pe-4"><%= u.rupiah(x.nominal) %></td></tr><% }) %>
-      <% if (!d.bayar.length) { %><tr><td colspan="7" class="text-center text-secondary py-4">Belum ada pembayaran di tahun ini.</td></tr><% } %>
+      <% d.bayar.forEach((x, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= tglPendek(x.tanggal) %></td><td><%= x.rumah %></td><td><%= x.nama %></td><td><%= x.untuk ? x.untuk.split(', ').map(p => u.periodeLabel(p)).join(', ') : '—' %></td><td><%= x.metode %></td><td class="r"><%= rp(x.nominal) %></td></tr><% }) %>
+      <% if (!d.bayar.length) { %><tr><td colspan="7" class="kosong c">Belum ada pembayaran.</td></tr><% } %>
     </tbody>
-    <tfoot><tr class="fw-bold"><td class="ps-4" colspan="6">Total</td><td class="text-end money pe-4"><%= u.rupiah(T.pembayaran) %></td></tr></tfoot>
-  </table></div>
-</div>
-<% } %>
+    <tfoot><tr><td colspan="6">JUMLAH</td><td class="r"><%= rp(T.pembayaran) %></td></tr></tfoot>
+  </table>
+  <% } %>
 
-<% if (tampil('pengeluaran')) { %>
-<div class="card card-lg mb-6 laporan-blok">
-  <div class="card-header border-bottom-0 d-flex justify-content-between"><h5 class="mb-0">Pengeluaran</h5><span class="small text-secondary"><%= d.keluar.length %> pengeluaran</span></div>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th class="ps-4">Tanggal</th><th>No.</th><th>Keperluan / rincian</th><th>Dana</th><th>Status</th><th class="text-end pe-4">Nominal</th></tr></thead>
+  <% if (bag === 'pengeluaran') { %>
+  <table class="doc-tabel garis">
+    <thead><tr><th class="c">No</th><th>Tanggal</th><th>Uraian</th><th>Dana</th><th class="r">Jumlah</th></tr></thead>
     <tbody>
-      <% d.keluar.forEach(x => { %>
-      <tr class="<%= x.dibayar ? '' : 'text-secondary' %>"><td class="ps-4 text-nowrap"><%= tgl(x.tanggal) %></td><td class="small"><%= x.nomor %></td><td><div class="fw-semibold"><%= x.keperluan %></div><div class="small text-secondary"><%= x.keterangan %></div></td><td class="small"><%= x.dana %></td><td class="small text-nowrap"><%= x.status %></td><td class="text-end money pe-4 fw-semibold"><%= u.rupiah(x.nominal) %></td></tr>
-      <% x.rincian.forEach(ri => { %><tr class="small text-secondary"><td></td><td></td><td class="ps-3">• <%= ri.nama %></td><td></td><td></td><td class="text-end money pe-4"><%= u.rupiah(ri.nominal) %></td></tr><% }) %>
+      <% const paid = d.keluar.filter(x => x.dibayar); paid.forEach((x, i) => { %>
+        <tr class="fw-semibold"><td class="c"><%= i + 1 %></td><td><%= tglPendek(x.tanggal) %></td><td><%= x.keperluan %></td><td><%= x.dana %></td><td class="r"><%= rp(x.nominal) %></td></tr>
+        <% x.rincian.forEach(ri => { %><tr class="sub"><td></td><td></td><td>– <%= ri.nama %></td><td></td><td class="r"><%= rp(ri.nominal) %></td></tr><% }) %>
       <% }) %>
-      <% if (!d.keluar.length) { %><tr><td colspan="6" class="text-center text-secondary py-4">Belum ada pengeluaran di tahun ini.</td></tr><% } %>
+      <% if (!paid.length) { %><tr><td colspan="5" class="kosong c">Belum ada pengeluaran yang dibayar.</td></tr><% } %>
     </tbody>
-    <tfoot><tr class="fw-bold"><td class="ps-4" colspan="5">Total sudah dibayar</td><td class="text-end money pe-4"><%= u.rupiah(T.pengeluaranDibayar) %></td></tr></tfoot>
-  </table></div>
-</div>
-<% } %>
+    <tfoot><tr><td colspan="4">JUMLAH</td><td class="r"><%= rp(T.pengeluaranDibayar) %></td></tr></tfoot>
+  </table>
+  <% const blm = d.keluar.filter(x => !x.dibayar && !['Ditolak', 'Dibatalkan'].includes(x.status)); if (blm.length) { %>
+  <div class="doc-catatan">Belum dibayar (tidak masuk jumlah): <%= blm.map(x => x.keperluan + ' ' + rp(x.nominal) + ' — ' + x.status.toLowerCase()).join('; ') %></div>
+  <% } %>
+  <% } %>
 
-<% if (tampil('rumah')) { %>
-<div class="card card-lg mb-6 laporan-blok">
-  <div class="card-header border-bottom-0"><h5 class="mb-0">Tagihan &amp; tunggakan per rumah</h5></div>
-  <div class="table-responsive"><table class="table table-sm mb-0 table-rapat">
-    <thead><tr><th class="ps-4">Rumah</th><th class="text-end">Total tagihan</th><th class="text-end">Terbayar</th><th class="text-end">Sisa</th><th class="text-end pe-4">Bulan belum lunas</th></tr></thead>
+  <% if (bag === 'rumah') { %>
+  <table class="doc-tabel garis">
+    <thead><tr><th class="c">No</th><th>Rumah</th><th class="r">Tagihan</th><th class="r">Dibayar</th><th class="r">Sisa</th><th class="c">Bln belum</th></tr></thead>
     <tbody>
-      <% d.rumah.forEach(x => { %><tr><td class="ps-4 fw-semibold"><%= x.kode %></td><td class="text-end money"><%= u.rupiah(x.tagihan) %></td><td class="text-end money"><%= u.rupiah(x.terbayar) %></td><td class="text-end money <%= x.tagihan - x.terbayar ? 'text-danger fw-semibold' : '' %>"><%= u.rupiah(x.tagihan - x.terbayar) %></td><td class="text-end pe-4"><%= x.bulanBelum || '—' %></td></tr><% }) %>
-      <% if (!d.rumah.length) { %><tr><td colspan="5" class="text-center text-secondary py-4">Belum ada tagihan di tahun ini.</td></tr><% } %>
+      <% d.rumah.forEach((x, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= x.kode %></td><td class="r"><%= rp(x.tagihan) %></td><td class="r"><%= rp(x.terbayar) %></td><td class="r <%= x.tagihan - x.terbayar ? 'merah' : '' %>"><%= x.tagihan - x.terbayar ? rp(x.tagihan - x.terbayar) : '—' %></td><td class="c"><%= x.bulanBelum || '—' %></td></tr><% }) %>
+      <% if (!d.rumah.length) { %><tr><td colspan="6" class="kosong c">Belum ada tagihan.</td></tr><% } %>
     </tbody>
-    <tfoot><tr class="fw-bold"><td class="ps-4">Total</td><td class="text-end money"><%= u.rupiah(T.tagihan) %></td><td class="text-end money"><%= u.rupiah(T.terbayar) %></td><td class="text-end money"><%= u.rupiah(T.tagihan - T.terbayar) %></td><td class="pe-4"></td></tr></tfoot>
-  </table></div>
+    <tfoot><tr><td colspan="2">JUMLAH</td><td class="r"><%= rp(T.tagihan) %></td><td class="r"><%= rp(T.terbayar) %></td><td class="r"><%= rp(T.tagihan - T.terbayar) %></td><td></td></tr></tfoot>
+  </table>
+  <% } %>
+
+  <div class="doc-ttd">
+    <div class="tempat">Cikarang, <%= new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) %></div>
+    <div class="kolom">
+      <div><div>Mengetahui,<br>Ketua RT</div><div class="garis-ttd"></div></div>
+      <div><div><br>Bendahara</div><div class="garis-ttd"></div></div>
+    </div>
+  </div>
 </div>
-<% } %>
 <%- include('../partials/foot') %>

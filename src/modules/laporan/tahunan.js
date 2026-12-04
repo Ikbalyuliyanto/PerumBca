@@ -71,7 +71,30 @@ async function data(tahun) {
     tagihan: rumah.reduce((s, x) => s + x.tagihan, 0),
     terbayar: rumah.reduce((s, x) => s + x.terbayar, 0),
   };
-  return { tahun, rekapDana, bulanan, bayar, keluar, rumah, total };
+  // Versi sederhana ala laporan RT: saldo awal → pemasukan → pengeluaran → saldo akhir.
+  // Pindah dana diabaikan (hanya pindah pos), pembatalan pembayaran mengurangi pemasukan iuran.
+  const pglMap = Object.fromEntries(pengeluaran.map((p) => [p.id, p]));
+  const masukRows = new Map();
+  const keluarRows = [];
+  let awalTahun = saldoAwal.reduce((s, x) => s + x.saldo, 0);
+  const tambahMasuk = (key, nama, n) => { const r = masukRows.get(key) || { nama, nominal: 0 }; r.nominal += n; masukRows.set(key, r); };
+  for (const e of entries) {
+    if (e.sumberTipe === 'PINDAH') continue;
+    const dn = danaMap[e.danaId]?.nama || '';
+    if (e.jenis === 'SALDO_AWAL') { awalTahun += e.nominal; continue; }
+    if (e.jenis === 'IURAN') { tambahMasuk(`IURAN:${e.danaId}`, `Iuran warga — ${dn}`, e.nominal); continue; }
+    if (e.jenis === 'PEMBALIK' && e.sumberTipe === 'PEMBAYARAN') { tambahMasuk(`IURAN:${e.danaId}`, `Iuran warga — ${dn}`, e.arah === 'KELUAR' ? -e.nominal : e.nominal); continue; }
+    if (e.arah === 'MASUK') { tambahMasuk(`M:${e.id}`, e.keterangan || 'Pemasukan lain', e.nominal); continue; }
+    if (e.jenis === 'PENGELUARAN') { const p = pglMap[e.sumberId]; keluarRows.push({ tanggal: e.tanggal, nama: p ? p.kategori : e.keterangan, nominal: e.nominal }); continue; }
+    if (e.jenis === 'BIAYA_MIDTRANS') { const r = keluarRows.find((x) => x.key === 'MID'); if (r) r.nominal += e.nominal; else keluarRows.push({ key: 'MID', tanggal: e.tanggal, nama: 'Biaya pembayaran online', nominal: e.nominal }); continue; }
+    keluarRows.push({ tanggal: e.tanggal, nama: e.keterangan || 'Pengeluaran lain', nominal: e.nominal });
+  }
+  const pemasukan = [...masukRows.values()].filter((r) => r.nominal);
+  const sumM = pemasukan.reduce((s, r) => s + r.nominal, 0);
+  const sumK = keluarRows.reduce((s, r) => s + r.nominal, 0);
+  const sederhana = { saldoAwal: awalTahun, pemasukan, pengeluaran: keluarRows, totalMasuk: sumM, totalKeluar: sumK, saldoAkhir: awalTahun + sumM - sumK };
+
+  return { tahun, rekapDana, bulanan, bayar, keluar, rumah, total, sederhana };
 }
 
 async function excel(d, namaPerumahan) {
@@ -92,7 +115,27 @@ async function excel(d, namaPerumahan) {
   };
   const totalRow = (ws, cells) => { const r = ws.addRow(cells); r.font = { bold: true }; r.eachCell((c) => { c.border = { top: { style: 'thin' } }; }); };
 
-  let ws = sheet('Ringkasan', 'Ringkasan dana', [['Dana', 30], ['Saldo awal', 16, RP], ['Masuk', 16, RP], ['Keluar', 16, RP], ['Saldo akhir', 16, RP]]);
+  // Sheet pertama: laporan sederhana (sama dengan versi cetak)
+  const S = d.sederhana;
+  let ws = wb.addWorksheet('Laporan');
+  ws.getColumn(1).width = 5; ws.getColumn(2).width = 46; ws.getColumn(3).width = 16; ws.getColumn(4).width = 16;
+  ws.getColumn(3).numFmt = RP; ws.getColumn(4).numFmt = RP;
+  [['LAPORAN KEUANGAN'], [namaPerumahan.toUpperCase()], [`Periode 1 Januari – 31 Desember ${d.tahun}`]].forEach((t, i) => {
+    const r = ws.addRow(['', t[0]]); ws.mergeCells(r.number, 2, r.number, 4); r.getCell(2).alignment = { horizontal: 'center' }; r.font = { bold: i < 2, size: i ? 11 : 13 };
+  });
+  ws.addRow([]);
+  const tebal = (r) => { r.font = { bold: true }; return r; };
+  tebal(ws.addRow(['I.', 'SALDO AWAL', null, S.saldoAwal]));
+  tebal(ws.addRow(['II.', 'PEMASUKAN']));
+  S.pemasukan.forEach((r, i) => ws.addRow([i + 1, r.nama, r.nominal]));
+  tebal(ws.addRow(['', 'Jumlah pemasukan', null, S.totalMasuk]));
+  tebal(ws.addRow(['III.', 'PENGELUARAN']));
+  S.pengeluaran.forEach((r, i) => ws.addRow([i + 1, `${r.nama} (${tgl(r.tanggal)})`, r.nominal]));
+  tebal(ws.addRow(['', 'Jumlah pengeluaran', null, -S.totalKeluar]));
+  const akhir = tebal(ws.addRow(['IV.', 'SALDO AKHIR (I + II − III)', null, S.saldoAkhir]));
+  akhir.eachCell((c) => { c.border = { top: { style: 'thin' }, bottom: { style: 'double' } }; });
+
+  ws = sheet('Ringkasan', 'Ringkasan dana', [['Dana', 30], ['Saldo awal', 16, RP], ['Masuk', 16, RP], ['Keluar', 16, RP], ['Saldo akhir', 16, RP]]);
   d.rekapDana.forEach((x) => ws.addRow([x.nama, x.saldoAwal, x.masuk, x.keluar, x.saldoAkhir]));
   totalRow(ws, ['Total', d.total.saldoAwal, d.total.masuk, d.total.keluar, d.total.saldoAkhir]);
 

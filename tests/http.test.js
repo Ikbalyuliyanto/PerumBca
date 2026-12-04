@@ -199,7 +199,7 @@ test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const tahun = new Date().getFullYear();
   for (const q of ['', '&bagian=pengeluaran', '&bagian=pembayaran', '&bagian=rumah']) {
     const r = await c.req(`/admin/laporan/tahunan?tahun=${tahun}${q}`);
-    assert.equal(r.status, 200, q); assert.match(r.text, /Laporan Tahunan/);
+    assert.equal(r.status, 200, q); assert.match(r.text, /LAPORAN KEUANGAN|RINCIAN|DAFTAR TAGIHAN/);
   }
   const x = await c.req(`/admin/laporan/tahunan?tahun=${tahun}&format=xlsx`);
   assert.equal(x.status, 200);
