@@ -134,6 +134,21 @@ r.post("/jenis-iuran/:kode/ubah", requirePerm("kebijakan.kelola"), async (req, r
   const b = iuranSchema.parse(req.body);
   const kode = String(req.params.kode);
   const danaBaru = await danaDari(b.danaId, b.nama);
+  // Hanya ganti nama (nominal & dana sama): cukup ganti label, tagihan tidak perlu dibuat ulang,
+  // jadi tetap bisa walaupun sudah ada yang dibayar.
+  const kini = await prisma.kebijakan.findFirst({ where: { berlakuMulai: { lte: b.mulai } }, orderBy: { berlakuMulai: "desc" }, include: { komponen: { where: { kode } } } });
+  const kompKini = kini?.komponen[0];
+  if (kompKini && kompKini.nominal === angka(b.nominal) && kompKini.danaId === danaBaru) {
+    if (kompKini.nama !== b.nama) {
+      await prisma.$transaction([
+        prisma.komponenIuran.updateMany({ where: { kode, kebijakan: { berlakuMulai: { gte: kini.berlakuMulai } } }, data: { nama: b.nama } }),
+        prisma.tagihanItem.updateMany({ where: { kodeKomponen: kode, tagihan: { periode: { gte: b.mulai } } }, data: { nama: b.nama } }),
+      ]);
+    }
+    await audit(req, "JENIS_IURAN_UBAH", "Kebijakan", b.mulai, { kode, ...b, hanyaNama: true });
+    req.flash("success", `Nama iuran diganti menjadi ${b.nama}.`);
+    return res.redirect("/admin/jenis-iuran");
+  }
   await simpanVersi(b.mulai, (k) => {
     return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: danaBaru } : x));
   }, req.user.id);

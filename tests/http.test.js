@@ -236,6 +236,23 @@ test('atur satu tagihan: hanya sampah, lalu bebas, lalu ditagih lagi', async () 
   await prisma.tagihan.deleteMany({ where: { periode: '2095-03' } });
 });
 
+test('jenis iuran: ganti nama saja tetap bisa walau tagihan sudah dibayar', async () => {
+  const c = await superClient();
+  const t = await c.csrf('/admin/jenis-iuran');
+  const dana = await prisma.dana.findFirst({ where: { aktif: true } });
+  await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: t, nama: 'Satpam', nominal: '2.000', danaId: String(dana.id), mulai: '2094-01' } });
+  await iuran.generateTagihan('2094-02');
+  const tg = await prisma.tagihan.findFirst({ where: { periode: '2094-02' } });
+  await prisma.tagihan.update({ where: { id: tg.id }, data: { terbayar: 1000, status: 'SEBAGIAN' } });
+  const r = await c.req('/admin/jenis-iuran/SATPAM/ubah', { method: 'POST', form: { _csrf: t, nama: 'Keamanan', nominal: '2.000', danaId: String(dana.id), mulai: '2094-01' } });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  const keb = await iuran.kebijakanBerlaku('2094-02');
+  assert.equal(keb.komponen.find((k) => k.kode === 'SATPAM').nama, 'Keamanan');
+  assert.ok((await prisma.tagihanItem.findMany({ where: { kodeKomponen: 'SATPAM' } })).every((i) => i.nama === 'Keamanan'));
+  await prisma.tagihan.deleteMany({ where: { periode: { gte: '2094-01' } } });
+  await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2094-01' } } });
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');
