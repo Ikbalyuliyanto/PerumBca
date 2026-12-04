@@ -126,10 +126,11 @@
       <div class="card-header border-bottom-0"><h5 class="mb-0">Tagihan</h5></div>
       <div class="table-responsive">
         <table class="table text-nowrap mb-0 table-centered">
-          <thead><tr><th>Bulan</th><th>Iuran</th><th class="text-end">Sisa</th><th>Status</th></tr></thead>
+          <% const bolehAtur = can('rumah.kelola'); %>
+          <thead><tr><th>Bulan</th><th>Iuran</th><th class="text-end">Sisa</th><th>Status</th><% if (bolehAtur) { %><th></th><% } %></tr></thead>
           <tbody>
-          <% tagihan.forEach(t => { %><tr><td><%= u.periodeLabel(t.periode) %></td><td class="small text-secondary text-wrap"><%= t.items.map(i => i.nama).join(', ') %></td><td class="text-end money"><%= u.rupiah(t.total - t.terbayar) %></td><td><%- u.badgeIuran(t.status) %></td></tr><% }) %>
-          <% if (!tagihan.length) { %><tr><td colspan="4" class="text-center text-secondary py-5">Belum ada tagihan.</td></tr><% } %>
+          <% tagihan.forEach(t => { %><tr><td><%= u.periodeLabel(t.periode) %></td><td class="small text-secondary text-wrap"><%= t.status === 'DIBATALKAN' ? 'Tidak ditagih' : t.items.map(i => i.nama).join(', ') %></td><td class="text-end money"><%= t.status === 'DIBATALKAN' ? '—' : u.rupiah(t.total - t.terbayar) %></td><td><%- t.status === 'DIBATALKAN' ? '<span class="badge bg-secondary-subtle text-secondary">Dibebaskan</span>' : u.badgeIuran(t.status) %></td><% if (bolehAtur) { %><td class="text-end"><% if (t.status !== 'LUNAS') { %><button type="button" class="btn btn-white btn-sm py-0" data-bs-toggle="modal" data-bs-target="#m-atur-<%= t.id %>">Atur</button><% } %></td><% } %></tr><% }) %>
+          <% if (!tagihan.length) { %><tr><td colspan="5" class="text-center text-secondary py-5">Belum ada tagihan.</td></tr><% } %>
           </tbody>
         </table>
       </div>
@@ -149,4 +150,22 @@
     <% } %>
   </div>
 </div>
+<% if (can('rumah.kelola')) { tagihan.filter(t => t.status !== 'LUNAS').forEach(t => { const kk = t.kebijakan ? t.kebijakan.komponen : komp; const ada = t.status === 'DIBATALKAN' ? [] : t.items.map(i => i.kodeKomponen); const kunci = t.items.filter(i => i.terbayar > 0).map(i => i.kodeKomponen); %>
+<div class="modal fade" id="m-atur-<%= t.id %>" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="/admin/tagihan/<%= t.id %>/atur" class="modal-content">
+      <%- include('../partials/csrf') %>
+      <div class="modal-header"><h5 class="modal-title">Atur tagihan <%= u.periodeLabel(t.periode) %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="form-label">Iuran yang ditagih bulan ini:</div>
+        <% kk.forEach(k => { %><div class="form-check"><input class="form-check-input" type="checkbox" name="komponen" value="<%= k.kode %>" id="a-<%= t.id %>-<%= k.kode %>" <%= ada.includes(k.kode) ? 'checked' : '' %> <%= kunci.includes(k.kode) ? 'checked disabled' : '' %>><% if (kunci.includes(k.kode)) { %><input type="hidden" name="komponen" value="<%= k.kode %>"><% } %><label class="form-check-label d-flex justify-content-between" for="a-<%= t.id %>-<%= k.kode %>" style="min-width:16rem"><span><%= k.nama %><%= kunci.includes(k.kode) ? ' (sudah dibayar)' : '' %></span><span class="money"><%= u.rupiah(k.nominal) %></span></label></div><% }) %>
+        <div class="form-text mb-3">Hilangkan semua centang kalau bulan ini <b>tidak ditagih sama sekali</b> (mis. rumah tidak ditempati). Contoh lain: centang Sampah saja kalau bulan itu hanya bayar sampah. Bulan lain tidak ikut berubah.</div>
+        <label class="form-label">Alasan</label>
+        <input name="alasan" class="form-control" required maxlength="300" placeholder="mis. Tidak ditempati, ke luar kota">
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Simpan</button></div>
+    </form>
+  </div>
+</div>
+<% }) } %>
 <%- include('../partials/foot') %>

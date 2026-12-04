@@ -84,6 +84,39 @@ r.post('/tagihan/generate', requirePerm('tagihan.generate'), async (req, res) =>
   res.redirect(`/admin/tagihan?periode=${periode}`);
 });
 
+// Atur satu tagihan bulanan: pilih iuran yang tetap ditagih (mis. hanya sampah), atau kosongkan = bebas bulan itu.
+// Iuran yang sudah ada pembayarannya tidak bisa dilepas.
+r.post('/tagihan/:id/atur', requirePerm('rumah.kelola'), async (req, res) => {
+  const t = await prisma.tagihan.findUnique({ where: { id: Number(req.params.id) }, include: { items: { include: { _count: { select: { alokasi: true } } } } } });
+  if (!t) throw new AppError('Tagihan tidak ditemukan', 404);
+  const alasan = String(req.body.alasan || '').trim().slice(0, 300);
+  if (!alasan) throw new AppError('Alasan wajib diisi (mis. rumah tidak ditempati bulan itu).');
+  const pilih = [].concat(req.body.komponen || []).map(String);
+  const keb = t.kebijakanId
+    ? await prisma.kebijakan.findUnique({ where: { id: t.kebijakanId }, include: { komponen: { orderBy: { urutan: 'asc' } } } })
+    : await iuran.kebijakanBerlaku(t.periode);
+  const daftar = keb ? keb.komponen : [];
+  const terkunci = t.items.filter((i) => i.terbayar > 0 || i._count.alokasi > 0);
+  const lepasTerkunci = terkunci.find((i) => !pilih.includes(i.kodeKomponen));
+  if (lepasTerkunci) throw new AppError(`${lepasTerkunci.nama} bulan itu sudah dibayar, jadi tidak bisa dilepas. Batalkan pembayarannya dulu.`);
+  const sebelum = { status: t.status, total: t.total, iuran: t.items.map((i) => i.kodeKomponen) };
+  const baru = daftar.filter((k) => pilih.includes(k.kode) && !t.items.some((i) => i.kodeKomponen === k.kode));
+  await prisma.$transaction(async (tx) => {
+    await tx.tagihanItem.deleteMany({ where: { tagihanId: t.id, kodeKomponen: { notIn: pilih }, terbayar: 0, alokasi: { none: {} } } });
+    if (baru.length) await tx.tagihanItem.createMany({ data: baru.map((k) => ({ tagihanId: t.id, kodeKomponen: k.kode, nama: k.nama, nominal: k.nominal, danaId: k.danaId, urutan: k.urutan || 0 })) });
+    const items = await tx.tagihanItem.findMany({ where: { tagihanId: t.id } });
+    const total = items.reduce((s, i) => s + i.nominal, 0);
+    const status = !items.length ? 'DIBATALKAN' : t.terbayar >= total ? 'LUNAS' : t.terbayar > 0 ? 'SEBAGIAN' : 'BELUM';
+    await tx.tagihan.update({ where: { id: t.id }, data: { total, status, sumber: 'MANUAL', ...(keb && !t.kebijakanId ? { kebijakanId: keb.id } : {}) } });
+  });
+  const akhir = await prisma.tagihan.findUnique({ where: { id: t.id }, include: { items: true } });
+  await audit(req, 'ATUR_TAGIHAN', 'Tagihan', t.id, { periode: t.periode, alasan, sebelum, sesudah: { status: akhir.status, total: akhir.total, iuran: akhir.items.map((i) => i.kodeKomponen) } });
+  req.flash('success', akhir.status === 'DIBATALKAN'
+    ? `Tagihan ${t.periode} dibebaskan (tidak ditagih).`
+    : `Tagihan ${t.periode} sekarang: ${akhir.items.map((i) => i.nama).join(', ')} — total ${'Rp' + akhir.total.toLocaleString('id-ID')}.`);
+  res.redirect(`/admin/rumah/${t.rumahId}`);
+});
+
 r.post('/tagihan/:id/batal', requireSuperAdmin, async (req, res) => {
   const t = await prisma.tagihan.findUnique({ where: { id: Number(req.params.id) } });
   if (!t) throw new AppError('Tagihan tidak ditemukan', 404);

@@ -61,7 +61,7 @@ r.get('/rumah/:id', requirePerm('rumah.lihat'), async (req, res) => {
   });
   if (!rumah) throw new AppError('Rumah tidak ditemukan', 404);
   const [tagihan, pembayaran, riwayat, kebijakan, pengajuan] = await Promise.all([
-    prisma.tagihan.findMany({ where: { rumahId: rumah.id }, orderBy: { periode: 'desc' }, include: { items: true }, take: 36 }),
+    prisma.tagihan.findMany({ where: { rumahId: rumah.id }, orderBy: { periode: 'desc' }, include: { items: { orderBy: { urutan: 'asc' } }, kebijakan: { include: { komponen: { orderBy: { urutan: 'asc' } } } } }, take: 36 }),
     prisma.pembayaran.findMany({ where: { rumahId: rumah.id }, orderBy: { createdAt: 'desc' }, take: 30 }),
     prisma.riwayatImpor.findMany({ where: { rumahId: rumah.id }, orderBy: { periode: 'asc' } }),
     iuran.kebijakanBerlaku(periodeNow()),

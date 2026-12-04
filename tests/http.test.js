@@ -214,6 +214,28 @@ test('status rumah KOSONG mundur 2 bulan → tunggakan yang belum dibayar hilang
   await prisma.statusRumah.deleteMany({ where: { berlakuMulai: { gte: '2096-01' } } });
 });
 
+test('atur satu tagihan: hanya sampah, lalu bebas, lalu ditagih lagi', async () => {
+  const c = await superClient();
+  await iuran.generateTagihan('2095-03');
+  const t = await prisma.tagihan.findFirst({ where: { periode: '2095-03' }, include: { items: true } });
+  assert.ok(t.items.length >= 2);
+  const satu = t.items[t.items.length - 1];
+  const tok = await c.csrf(`/admin/rumah/${t.rumahId}`);
+  const page = await c.req(`/admin/rumah/${t.rumahId}`);
+  assert.match(page.text, new RegExp(`m-atur-${t.id}`));
+  await c.req(`/admin/tagihan/${t.id}/atur`, { method: 'POST', form: [['_csrf', tok], ['alasan', 'hanya sampah'], ['komponen', satu.kodeKomponen]] });
+  let x = await prisma.tagihan.findUnique({ where: { id: t.id }, include: { items: true } });
+  assert.equal(x.items.length, 1); assert.equal(x.total, satu.nominal); assert.equal(x.status, 'BELUM');
+  await c.req(`/admin/tagihan/${t.id}/atur`, { method: 'POST', form: [['_csrf', tok], ['alasan', 'tidak ditempati']] });
+  x = await prisma.tagihan.findUnique({ where: { id: t.id } });
+  assert.equal(x.status, 'DIBATALKAN');
+  const semua = t.items.map((i) => ['komponen', i.kodeKomponen]);
+  await c.req(`/admin/tagihan/${t.id}/atur`, { method: 'POST', form: [['_csrf', tok], ['alasan', 'ditempati lagi'], ...semua] });
+  x = await prisma.tagihan.findUnique({ where: { id: t.id } });
+  assert.equal(x.status, 'BELUM'); assert.equal(x.total, t.total);
+  await prisma.tagihan.deleteMany({ where: { periode: '2095-03' } });
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');
