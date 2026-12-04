@@ -50,9 +50,9 @@
 
   <% if (bag === 'pembayaran') { %>
   <table class="doc-tabel garis">
-    <thead><tr><th class="c">No</th><th>Tanggal</th><th>Rumah</th><th>Nama</th><th>Untuk bulan</th><th>Cara</th><th class="r">Jumlah</th></tr></thead>
+    <thead><tr><th class="c">No</th><th>Tanggal</th><th>Nama warga</th><th>No. blok</th><th>Untuk bulan</th><th>Cara</th><th class="r">Jumlah</th></tr></thead>
     <tbody>
-      <% d.bayar.forEach((x, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= tglPendek(x.tanggal) %></td><td><%= x.rumah %></td><td><%= x.nama %></td><td><%= x.untuk ? x.untuk.split(', ').map(p => u.periodeLabel(p)).join(', ') : '—' %></td><td><%= x.metode %></td><td class="r"><%= rp(x.nominal) %></td></tr><% }) %>
+      <% d.bayar.forEach((x, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= tglPendek(x.tanggal) %></td><td class="fw-semibold"><%= x.nama || "(tanpa nama)" %></td><td><%= x.rumah %></td><td><%= x.untuk ? x.untuk.split(', ').map(p => u.periodeLabel(p)).join(', ') : '—' %></td><td><%= x.metode %></td><td class="r"><%= rp(x.nominal) %></td></tr><% }) %>
       <% if (!d.bayar.length) { %><tr><td colspan="7" class="kosong c">Belum ada pembayaran.</td></tr><% } %>
     </tbody>
     <tfoot><tr><td colspan="6">JUMLAH</td><td class="r"><%= rp(T.pembayaran) %></td></tr></tfoot>

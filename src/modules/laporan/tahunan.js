@@ -143,8 +143,8 @@ async function excel(d, namaPerumahan) {
   d.bulanan.forEach((x) => ws.addRow([x.nama, x.masuk, x.keluar, x.masuk - x.keluar]));
   totalRow(ws, ['Total', d.total.masuk, d.total.keluar, d.total.masuk - d.total.keluar]);
 
-  ws = sheet('Pembayaran', 'Pembayaran iuran warga', [['Tanggal', 12], ['No.', 16], ['Rumah', 9], ['Nama', 26], ['Metode', 10], ['Untuk bulan', 26], ['Nominal', 15, RP]]);
-  d.bayar.forEach((x) => ws.addRow([tgl(x.tanggal), x.nomor, x.rumah, x.nama, x.metode, x.untuk, x.nominal]));
+  ws = sheet('Pembayaran', 'Pembayaran iuran warga', [['Tanggal', 12], ['No.', 16], ['Nama warga', 28], ['No. blok', 10], ['Metode', 10], ['Untuk bulan', 26], ['Nominal', 15, RP]]);
+  d.bayar.forEach((x) => ws.addRow([tgl(x.tanggal), x.nomor, x.nama || '(tanpa nama)', x.rumah, x.metode, x.untuk, x.nominal]));
   totalRow(ws, ['Total', '', '', `${d.bayar.length} pembayaran`, '', '', d.total.pembayaran]);
 
   ws = sheet('Pengeluaran', 'Pengeluaran', [['Tanggal', 12], ['No.', 14], ['Keperluan / rincian', 40], ['Dana', 20], ['Status', 20], ['Nominal', 15, RP]]);
