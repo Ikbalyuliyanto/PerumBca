@@ -80,3 +80,10 @@ summary::-webkit-details-marker { display: none; }
 .doc-ttd .garis-ttd { height: 4rem; border-bottom: 1px solid #111; margin: 0 1.5rem; }
 @media (max-width: 576px) { .doc-laporan { padding: 1rem; font-size: .8rem; } }
 @media print { .doc-laporan { border: 0; padding: 0; max-width: none; font-size: 10.5pt; } }
+.doc-subjudul { font-weight: 700; margin: .9rem 0 .3rem; }
+.doc-laporan .doc-tabel.garis { font-size: .82rem; }
+@media print { .doc-laporan .doc-tabel.garis thead { display: table-header-group; } .doc-laporan .doc-tabel tr { break-inside: avoid; } .doc-ttd { break-inside: avoid; } }
+@media print {
+  body:has(.doc-laporan) .page-head { display: none !important; }
+  .doc-laporan .doc-tabel tfoot { display: table-row-group; }
+}

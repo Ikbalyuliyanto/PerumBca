@@ -18,6 +18,7 @@
   <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Tampilkan</button></div>
 </div></form>
 
+<div class="d-print-none">
 <div class="row row-cols-2 row-cols-lg-4 g-4 mb-6">
   <div class="col"><%- include('../partials/stat', { icon: 'ti-flag', color: 'info', label: 'Saldo awal periode', value: u.rupiah(T.sa) }) %></div>
   <div class="col"><%- include('../partials/stat', { icon: 'ti-arrow-down-circle', color: 'success', label: 'Pemasukan', value: u.rupiah(T.m) }) %></div>
@@ -56,6 +57,56 @@
     <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Dana</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th></tr></thead>
     <tbody><% entries.forEach(e => { %><tr><td class="text-nowrap"><%= u.tanggal(e.tanggal) %></td><td><%= e.keterangan %> <span class="small text-secondary">· <%= u.JENIS_KAS[e.jenis] || e.jenis %></span></td><td class="text-nowrap"><%= e.dana.nama %></td><td class="text-end money"><%= e.arah === 'MASUK' ? u.rupiah(e.nominal) : '' %></td><td class="text-end money"><%= e.arah === 'KELUAR' ? u.rupiah(e.nominal) : '' %></td></tr><% }) %></tbody>
   </table></div>
+</div>
+</div>
+
+<%# Versi cetak: dokumen sederhana bergaris (hanya tampil saat dicetak) %>
+<% const tglP = (x) => new Date(x).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' });
+   const sumM = entries.filter(e => e.arah === 'MASUK').reduce((a, e) => a + e.nominal, 0);
+   const sumK = entries.filter(e => e.arah === 'KELUAR').reduce((a, e) => a + e.nominal, 0);
+   const filt = [query.dana ? 'Dana: ' + ((dana.find(x => x.id == query.dana) || {}).nama || '') : '', query.jenis ? 'Jenis: ' + (u.JENIS_KAS[query.jenis] || query.jenis) : '', query.blok ? 'Blok ' + query.blok : '', query.rumah ? 'Rumah ' + String(query.rumah).toUpperCase() : ''].filter(Boolean); %>
+<div class="d-none d-print-block doc-laporan">
+  <div class="doc-kop">
+    <div class="doc-judul">LAPORAN BUKU KAS</div>
+    <div class="doc-sub"><%= namaPerumahan.toUpperCase() %></div>
+    <div>Periode <%= u.periodeLabel(dariP) %> – <%= u.periodeLabel(sampaiP) %><%= filt.length ? ' · ' + filt.join(' · ') : '' %></div>
+  </div>
+
+  <div class="doc-subjudul">A. Ringkasan per dana</div>
+  <table class="doc-tabel garis">
+    <thead><tr><th>Dana</th><th class="r">Saldo awal</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo akhir</th></tr></thead>
+    <tbody><% rekap.forEach(d => { %><tr><td><%= d.nama %></td><td class="r"><%= u.rupiah(d.saldoAwal) %></td><td class="r"><%= u.rupiah(d.masuk) %></td><td class="r"><%= u.rupiah(d.keluar) %></td><td class="r"><%= u.rupiah(d.saldoAkhir) %></td></tr><% }) %></tbody>
+    <tfoot><tr><td>JUMLAH</td><td class="r"><%= u.rupiah(T.sa) %></td><td class="r"><%= u.rupiah(T.m) %></td><td class="r"><%= u.rupiah(T.k) %></td><td class="r"><%= u.rupiah(T.s) %></td></tr></tfoot>
+  </table>
+  <div class="doc-catatan">Masuk/keluar termasuk perpindahan antar dana, jadi jumlahnya bisa lebih besar dari uang yang benar-benar diterima/dikeluarkan. Ringkasan pemasukan & pengeluaran riil ada di Laporan tahunan.</div>
+
+  <div class="doc-subjudul">B. Rincian transaksi</div>
+  <table class="doc-tabel garis">
+    <colgroup><col style="width:2.2rem"><col style="width:5.6rem"><col><col style="width:9rem"><col style="width:6.5rem"><col style="width:6.5rem"></colgroup>
+    <thead><tr><th class="c">No</th><th>Tanggal</th><th>Uraian</th><th>Dana</th><th class="r">Masuk</th><th class="r">Keluar</th></tr></thead>
+    <tbody>
+      <% entries.forEach((e, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= tglP(e.tanggal) %></td><td><%= e.keterangan %></td><td><%= e.dana.nama %></td><td class="r"><%= e.arah === 'MASUK' ? u.rupiah(e.nominal) : '' %></td><td class="r"><%= e.arah === 'KELUAR' ? u.rupiah(e.nominal) : '' %></td></tr><% }) %>
+      <% if (!entries.length) { %><tr><td colspan="6" class="c kosong">Tidak ada transaksi.</td></tr><% } %>
+    </tbody>
+    <tfoot><tr><td colspan="4">JUMLAH</td><td class="r"><%= u.rupiah(sumM) %></td><td class="r"><%= u.rupiah(sumK) %></td></tr></tfoot>
+  </table>
+
+  <% if (rumahRekap.length) { %>
+  <div class="doc-subjudul">C. Iuran per rumah</div>
+  <table class="doc-tabel garis">
+    <thead><tr><th>Rumah</th><th class="c">Bulan ditagih</th><th class="c">Belum lunas</th><th class="r">Dibayar</th><th class="r">Sisa</th></tr></thead>
+    <tbody><% rumahRekap.forEach(r => { %><tr><td><%= r.kode %></td><td class="c"><%= r.bulan %></td><td class="c"><%= r.belum || '—' %></td><td class="r"><%= u.rupiah(r.terbayar) %></td><td class="r"><%= r.total - r.terbayar ? u.rupiah(r.total - r.terbayar) : '—' %></td></tr><% }) %></tbody>
+    <tfoot><tr><td colspan="3">JUMLAH</td><td class="r"><%= u.rupiah(rumahRekap.reduce((a, r) => a + r.terbayar, 0)) %></td><td class="r"><%= u.rupiah(rumahRekap.reduce((a, r) => a + r.total - r.terbayar, 0)) %></td></tr></tfoot>
+  </table>
+  <% } %>
+
+  <div class="doc-ttd">
+    <div class="tempat">Cikarang, <%= new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) %></div>
+    <div class="kolom">
+      <div><div>Mengetahui,<br>Ketua RT</div><div class="garis-ttd"></div></div>
+      <div><div><br>Bendahara</div><div class="garis-ttd"></div></div>
+    </div>
+  </div>
 </div>
 <script src="/static/js/print.js"></script>
 <%- include('../partials/foot') %>

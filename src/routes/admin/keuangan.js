@@ -293,7 +293,7 @@ r.get('/laporan', requirePerm('laporan.lihat'), async (req, res) => {
     x.total += t.total; x.terbayar += t.terbayar; x.bulan++; if (t.status !== 'LUNAS') x.belum++;
     perRumah.set(t.rumahId, x);
   }
-  const rumahRekap = [...perRumah.values()];
+  const rumahRekap = [...perRumah.values()].sort((a, b) => a.kode.localeCompare(b.kode, "id", { numeric: true }));
 
   if (q.format === 'csv') {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -304,7 +304,7 @@ r.get('/laporan', requirePerm('laporan.lihat'), async (req, res) => {
     return res.send('﻿' + lines.join('\n'));
   }
   const pakai = (d) => d.aktif || entries.some((e) => e.danaId === d.id);
-  res.render('admin/laporan', { title: 'Laporan keuangan', dariP, sampaiP, rekap: rekap.filter((d) => pakai(d) || d.saldoAwal), entries, rumahRekap, dana: dana.filter(pakai), bloks });
+  res.render('admin/laporan', { title: 'Laporan keuangan', namaPerumahan: await require('../../lib/settings').get('nama_perumahan'), dariP, sampaiP, rekap: rekap.filter((d) => pakai(d) || d.saldoAwal), entries, rumahRekap, dana: dana.filter(pakai), bloks });
 });
 
 module.exports = r;
