@@ -8,6 +8,7 @@ const { AppError, isPeriode, periodeNow, addPeriode, rupiah } = require('../../l
 const { audit } = require('../../lib/audit');
 const { requirePerm } = require('../../middleware/auth');
 const iuran = require('../../modules/iuran/service');
+const ledger = require('../../modules/keuangan/ledger');
 const cepat = require('../../modules/keuangan/bayarCepat');
 const wa = require('../../modules/wa/service');
 
@@ -115,7 +116,9 @@ r.get("/jenis-iuran", requirePerm("kebijakan.lihat"), async (req, res) => {
   ]);
   const awal = await settings.get("mulai_pembukuan");
   const bulanIni = isPeriode(awal) && awal > periodeNow() ? awal : periodeNow();
-  res.render("admin/jenis-iuran", { title: "Jenis Iuran", list: keb ? keb.komponen : [], dana, terjadwal, bulanIni });
+  const nonaktif = await prisma.dana.findMany({ where: { aktif: false }, orderBy: { id: "asc" }, include: { _count: { select: { ledger: true, komponen: true } } } });
+  const saldo = Object.fromEntries((await ledger.saldoDana()).map((d) => [d.id, d.saldo]));
+  res.render("admin/jenis-iuran", { title: "Jenis Iuran", list: keb ? keb.komponen : [], dana, terjadwal, bulanIni, nonaktif, saldo });
 });
 
 r.post("/jenis-iuran/tambah", requirePerm("kebijakan.kelola"), async (req, res) => {
@@ -190,6 +193,13 @@ r.post("/jenis-iuran/dana/:id/ubah", requirePerm("kebijakan.kelola"), async (req
   res.redirect("/admin/jenis-iuran");
 });
 
+r.post("/jenis-iuran/dana/:id/aktifkan", requirePerm("kebijakan.kelola"), async (req, res) => {
+  const d = await prisma.dana.update({ where: { id: Number(req.params.id) }, data: { aktif: true } });
+  await audit(req, "DANA_AKTIFKAN", "Dana", d.id, { nama: d.nama });
+  req.flash("success", `${d.nama} diaktifkan lagi.`);
+  res.redirect("/admin/jenis-iuran");
+});
+
 r.post("/jenis-iuran/dana/:id/hapus", requirePerm("kebijakan.kelola"), async (req, res) => {
   const id = Number(req.params.id);
   const d = await prisma.dana.findUnique({ where: { id }, include: { _count: { select: { ledger: true } } } });
@@ -198,13 +208,16 @@ r.post("/jenis-iuran/dana/:id/hapus", requirePerm("kebijakan.kelola"), async (re
     || (await iuran.kebijakanBerlaku(periodeNow()))?.komponen.some((k) => k.danaId === id);
   if (dipakai) throw new AppError(`${d.nama} masih dipakai jenis iuran. Pindahkan iurannya ke dana lain dulu.`);
   const kompLama = await prisma.komponenIuran.count({ where: { danaId: id } });
+  const saldoNya = (await ledger.saldoDana()).find((x) => x.id === id)?.saldo || 0;
+  if (saldoNya) throw new AppError(`${d.nama} masih punya saldo ${rupiah(saldoNya)}. Pindahkan dulu lewat Buku Kas → Pindah dana.`);
   if (d._count.ledger || kompLama) {
     await prisma.dana.update({ where: { id }, data: { aktif: false } });
+    req.flash("success", `${d.nama} dinonaktifkan. Karena punya riwayat transaksi/iuran lama, dana disimpan di daftar "Dana nonaktif" supaya laporan lama tetap benar.`);
   } else {
     await prisma.dana.delete({ where: { id } });
+    req.flash("success", `${d.nama} dihapus permanen.`);
   }
   await audit(req, "DANA_HAPUS", "Dana", id, { nama: d.nama });
-  req.flash("success", `${d.nama} dihapus.`);
   res.redirect("/admin/jenis-iuran");
 });
 

@@ -222,3 +222,22 @@ test('cetak satu pengeluaran: rincian + tambahan + total', async () => {
   }
   await prisma.pengeluaran.deleteMany({ where: { id: { in: [t.id, p.id] } } });
 });
+
+test('dana: hapus dana berriwayat → nonaktif, bisa diaktifkan lagi; tanpa riwayat → hapus permanen', async () => {
+  const c = new Client();
+  await c.login('super', 'rahasia-sekali-123');
+  const t = await c.csrf('/admin/jenis-iuran');
+  const d = await prisma.dana.create({ data: { kode: 'UJI_RIWAYAT', nama: 'Dana Uji Riwayat' } });
+  const user = await prisma.user.findFirst({ where: { username: 'super' } });
+  await prisma.ledgerEntry.create({ data: { danaId: d.id, arah: 'MASUK', nominal: 1000, jenis: 'LAINNYA', sumberTipe: 'MANUAL', keterangan: 'uji', dibuatOlehId: user.id } });
+  await prisma.ledgerEntry.create({ data: { danaId: d.id, arah: 'KELUAR', nominal: 1000, jenis: 'LAINNYA', sumberTipe: 'MANUAL', keterangan: 'uji', dibuatOlehId: user.id } });
+  await c.req(`/admin/jenis-iuran/dana/${d.id}/hapus`, { method: 'POST', form: { _csrf: t } });
+  assert.equal((await prisma.dana.findUnique({ where: { id: d.id } })).aktif, false);
+  const page = await c.req('/admin/jenis-iuran');
+  assert.match(page.text, /Dana nonaktif/); assert.match(page.text, /Dana Uji Riwayat/);
+  await c.req(`/admin/jenis-iuran/dana/${d.id}/aktifkan`, { method: 'POST', form: { _csrf: t } });
+  assert.equal((await prisma.dana.findUnique({ where: { id: d.id } })).aktif, true);
+  const kosong = await prisma.dana.create({ data: { kode: 'UJI_KOSONG', nama: 'Dana Uji Kosong', aktif: false } });
+  await c.req(`/admin/jenis-iuran/dana/${kosong.id}/hapus`, { method: 'POST', form: { _csrf: t } });
+  assert.equal(await prisma.dana.findUnique({ where: { id: kosong.id } }), null);
+});

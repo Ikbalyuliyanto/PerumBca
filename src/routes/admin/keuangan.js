@@ -114,7 +114,9 @@ r.get('/ledger', requirePerm('ledger.lihat'), async (req, res) => {
     prisma.dana.findMany({ orderBy: { id: 'asc' } }),
     prisma.ledgerEntry.findMany({ where: { jenis: 'SALDO_AWAL' }, select: { danaId: true } }),
   ]);
-  res.render('admin/ledger', { title: 'Buku kas', saldo, entries, dana, sudahSaldoAwal: new Set(adaSaldoAwal.map((x) => x.danaId)) });
+  // Dana nonaktif disembunyikan, kecuali masih ada saldonya.
+  const tampil = new Set(saldo.filter((d) => d.aktif || d.saldo).map((d) => d.id));
+  res.render('admin/ledger', { title: 'Buku kas', saldo: saldo.filter((d) => tampil.has(d.id)), entries, dana: dana.filter((d) => tampil.has(d.id)), sudahSaldoAwal: new Set(adaSaldoAwal.map((x) => x.danaId)) });
 });
 
 r.post('/ledger/saldo-awal', requirePerm('ledger.saldo_awal'), async (req, res) => {
@@ -301,7 +303,8 @@ r.get('/laporan', requirePerm('laporan.lihat'), async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="buku-kas-${dariP}-${sampaiP}.csv"`);
     return res.send('﻿' + lines.join('\n'));
   }
-  res.render('admin/laporan', { title: 'Laporan keuangan', dariP, sampaiP, rekap, entries, rumahRekap, dana, bloks });
+  const pakai = (d) => d.aktif || entries.some((e) => e.danaId === d.id);
+  res.render('admin/laporan', { title: 'Laporan keuangan', dariP, sampaiP, rekap: rekap.filter((d) => pakai(d) || d.saldoAwal), entries, rumahRekap, dana: dana.filter(pakai), bloks });
 });
 
 module.exports = r;

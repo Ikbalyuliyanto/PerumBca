@@ -41,12 +41,13 @@
   </div>
   <div class="table-responsive">
     <table class="table mb-0 table-centered table-hover">
-      <thead><tr><th>Nama dana</th><th>Dipakai oleh iuran</th><th>Tampil ke warga</th><% if (edit) { %><th></th><% } %></tr></thead>
+      <thead><tr><th>Nama dana</th><th>Dipakai oleh iuran</th><th class="text-end">Saldo</th><th>Tampil ke warga</th><% if (edit) { %><th></th><% } %></tr></thead>
       <tbody>
       <% dana.forEach(d => { const iu = list.filter(c => c.danaId === d.id); %>
         <tr>
           <td class="fw-semibold"><%= d.nama %></td>
           <td><%= iu.length ? iu.map(c => c.nama).join(', ') : '—' %></td>
+          <td class="text-end money"><%= u.rupiah(saldo[d.id] || 0) %></td>
           <td><%= d.publik ? 'Ya' : 'Tidak' %></td>
           <% if (edit) { %><td class="text-end text-nowrap">
             <button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#m-dana-<%= d.id %>">Ubah</button>
@@ -57,6 +58,26 @@
       </tbody>
     </table>
   </div>
+  <% if (nonaktif.length) { %>
+  <div class="card-footer bg-transparent px-0 pb-0">
+    <div class="px-4 pb-2 small text-secondary"><b>Dana nonaktif</b> — tidak muncul di pilihan & kartu saldo. Yang punya riwayat transaksi/iuran lama disimpan agar laporan lama tetap benar.</div>
+    <table class="table table-sm mb-0 table-centered">
+      <tbody>
+      <% nonaktif.forEach(d => { const riwayat = d._count.ledger + d._count.komponen; %>
+        <tr class="text-secondary">
+          <td class="ps-4"><%= d.nama %></td>
+          <td class="small"><%= riwayat ? (d._count.ledger ? d._count.ledger + ' transaksi' : '') + (d._count.ledger && d._count.komponen ? ', ' : '') + (d._count.komponen ? 'dipakai iuran lama' : '') : 'belum ada riwayat' %></td>
+          <td class="text-end money"><%= u.rupiah(saldo[d.id] || 0) %></td>
+          <% if (edit) { %><td class="text-end text-nowrap pe-4">
+            <form method="post" action="/admin/jenis-iuran/dana/<%= d.id %>/aktifkan" class="d-inline"><%- include('../partials/csrf') %><button class="btn btn-white btn-sm">Aktifkan lagi</button></form>
+            <% if (!riwayat) { %><form method="post" action="/admin/jenis-iuran/dana/<%= d.id %>/hapus" class="d-inline" data-confirm="Hapus permanen <%= d.nama %>?"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger">Hapus permanen</button></form><% } %>
+          </td><% } %>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
 </div>
 
 <% if (terjadwal.length) { %>

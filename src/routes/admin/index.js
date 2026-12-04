@@ -32,7 +32,7 @@ r.get('/', requirePerm('dashboard.lihat'), async (req, res) => {
   const keluar = arus.find((a) => a.arah === 'KELUAR')?.n || 0;
   res.render('admin/dashboard', {
     title: 'Dashboard', periode, totalRumah, kondisi, tagBulan, tunggakan: tunggakan[0], bayarBulan, masuk, keluar, pending, menunggu, verifikasi,
-    saldo: await ledger.saldoDana(),
+    saldo: (await ledger.saldoDana()).filter((d) => d.aktif || d.saldo),
   });
 });
 
