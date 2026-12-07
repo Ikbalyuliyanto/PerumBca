@@ -453,6 +453,9 @@ test('voting: satu rumah satu suara, rahasia, catat pengurus, tutup, hasil untuk
   await prisma.votingSuara.deleteMany({ where: { rumahId: D.a1.id } });
   await post('/admin/voting/' + id + '/ingatkan'); await post('/admin/voting/' + id + '/ingatkan');
   assert.equal(await prisma.waPesan.count({ where: { jenis: 'VOTING' } }), 1, 'hanya yang belum memilih, sekali sehari');
+  assert.match((await c.req('/admin/voting/' + id)).text, /Link menunggu dikirim/);
+  await prisma.waPesan.updateMany({ where: { jenis: 'VOTING' }, data: { status: 'TERKIRIM' } });
+  assert.match((await c.req('/admin/voting/' + id)).text, /Link sudah terkirim ke WA/);
   await pilih(v.opsi[1].id);
   await post('/admin/voting/' + id + '/tutup');
   await pilih(v.opsi[0].id);

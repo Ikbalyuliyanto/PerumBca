@@ -43,17 +43,28 @@ r.post('/voting', kelola, async (req, res) => {
 r.get('/voting/:id', lihat, async (req, res) => {
   const v = await prisma.voting.findUnique({ where: { id: id(req) }, include: { opsi: { orderBy: { urutan: 'asc' } }, suara: { include: { rumah: { select: { kode: true } } } } } });
   if (!v) throw new AppError('Voting tidak ditemukan.', 404);
-  const pemilih = await voting.pemilih();
-  const suara = new Map(v.suara.map((s) => [s.rumahId, s]));
+  const st = voting.statusTampil(v);
+  const suara = new Map(v.suara.map((x) => [x.rumahId, x]));
   const namaOpsi = new Map(v.opsi.map((o) => [o.id, o.nama]));
-  const baris = (kode, nama, s) => ({ kode, nama, pengurus: Boolean(s.dicatatOlehId), pilihan: v.rahasia ? null : namaOpsi.get(s.opsiId) });
-  const sudah = pemilih.filter((x) => suara.has(x.id)).map((x) => baris(x.kode, x.ph.nama, suara.get(x.id)));
-  // Rumah yang sudah memilih tapi kini kosong tetap dihitung.
+  // Pesan WA terakhir untuk voting ini, per rumah.
+  const pesan = new Map((await prisma.waPesan.findMany({ where: { jenis: 'VOTING', refKey: { startsWith: `voting:${v.id}:` } }, orderBy: { id: 'asc' }, select: { rumahId: true, status: true, error: true } })).map((x) => [x.rumahId, x]));
+  const rumah = req.can('voting.kelola') && st === 'DIBUKA' ? new Map((await prisma.rumah.findMany({ where: { aktif: true } })).map((x) => [x.id, x])) : null;
+  const statusRumah = (x) => {
+    const sr = suara.get(x.id), p = pesan.get(x.id);
+    if (sr) return { kode: 'MEMILIH', teks: v.rahasia ? 'Memilih' : namaOpsi.get(sr.opsiId), ket: sr.dicatatOlehId ? 'Sudah memilih, dicatat pengurus' : 'Sudah memilih' };
+    if (p?.status === 'TERKIRIM') return { kode: 'TERKIRIM', teks: 'Terkirim', ket: 'Link sudah terkirim ke WA, belum memilih' };
+    if (p?.status === 'GAGAL') return { kode: 'GAGAL', teks: 'Gagal', ket: `Link gagal dikirim: ${p.error || 'tidak diketahui'}` };
+    if (p) return { kode: 'ANTRE', teks: 'Antre', ket: 'Link menunggu dikirim' };
+    return x.ph?.noWa ? { kode: 'BELUM', teks: 'Belum dikirim', ket: 'Ada nomor WA, link belum dikirim' } : { kode: 'TANPA_WA', teks: 'Tanpa WA', ket: 'Belum ada nomor WA' };
+  };
+  const pemilih = await voting.pemilih();
   const ada = new Set(pemilih.map((x) => x.id));
-  for (const s of v.suara) if (!ada.has(s.rumahId)) sudah.push(baris(s.rumah.kode, '(kini kosong)', s));
-  const kelolaBisa = req.can('voting.kelola') && voting.statusTampil(v) === 'DIBUKA';
-  const rumah = kelolaBisa ? new Map((await prisma.rumah.findMany({ where: { aktif: true } })).map((x) => [x.id, x])) : null;
-  res.render('admin/voting-detail', { linkGrup: voting.linkGrup(v.id), title: v.judul, v, st: voting.statusTampil(v), hasil: await voting.hitung(v), sudah, belum: pemilih.filter((x) => !suara.has(x.id)).map((x) => ({ ...x, link: rumah ? voting.linkRumah(v.id, rumah.get(x.id)) : null })) });
+  // Rumah yang sudah memilih tapi kini kosong tetap dihitung.
+  const semua = [...pemilih, ...v.suara.filter((x) => !ada.has(x.rumahId)).map((x) => ({ id: x.rumahId, kode: x.rumah.kode, ph: null }))];
+  const list = semua.map((x) => ({ id: x.id, kode: x.kode, nama: x.ph?.nama || '(kini kosong)', st: statusRumah(x), link: rumah && !suara.has(x.id) ? voting.linkRumah(v.id, rumah.get(x.id)) : null }));
+  const jumlah = {};
+  for (const x of list) jumlah[x.st.kode] = (jumlah[x.st.kode] || 0) + 1;
+  res.render('admin/voting-detail', { title: v.judul, v, st, hasil: await voting.hitung(v), list, jumlah, linkGrup: voting.linkGrup(v.id) });
 });
 
 r.post('/voting/:id/catat', kelola, async (req, res) => {

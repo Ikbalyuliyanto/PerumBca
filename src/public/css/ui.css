@@ -180,3 +180,10 @@ summary::-webkit-details-marker { display: none; }
 .tabel-voting { table-layout: fixed; }
 .voting-opsi { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; margin-bottom: .5rem; border: 1px solid var(--ds-border-color); border-radius: .75rem; cursor: pointer; }
 .voting-opsi:has(input:checked) { border-color: var(--ds-primary); background: var(--ds-primary-bg-subtle); }
+
+/* Detail voting: hasil di atas, status semua rumah dalam 3 kartu */
+.voting-ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem 1.5rem; }
+.tabel-pemilih { table-layout: fixed; }
+.tabel-pemilih > tbody > tr > td { padding-top: .15rem; padding-bottom: .15rem; height: 1.75rem; }
+.tabel-pemilih .btn-link { padding: 0 .3rem; font-size: 1rem; line-height: 1.2; color: var(--ds-secondary-color); }
+.tabel-pemilih .btn-link:hover { color: var(--ds-primary); }

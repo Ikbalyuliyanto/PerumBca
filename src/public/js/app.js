@@ -40,7 +40,7 @@
   // Salin teks: <button data-copy="teks">
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var teks = b.getAttribute('data-copy'), ok = function () { b.textContent = 'Tersalin'; };
+      var teks = b.getAttribute('data-copy'), ok = function () { var i = b.querySelector('i'); if (i && !b.textContent.trim()) i.className = 'ti ti-check text-success'; else b.textContent = 'Tersalin'; };
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(teks).then(ok); return; }
       var t = document.createElement('textarea'); t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select();
