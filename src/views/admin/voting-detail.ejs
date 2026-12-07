@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
-<% const buka = st === 'DIBUKA'; const bisa = can('voting.kelola') && buka; const memilih = jumlah.MEMILIH || 0;
-   const GAYA = { MEMILIH: ['success', 'ti-circle-check', 'Sudah memilih'], TERKIRIM: ['info', 'ti-send', 'Terkirim'], ANTRE: ['warning', 'ti-clock', 'Antre'], GAGAL: ['danger', 'ti-circle-x', 'Gagal kirim'], BELUM: ['warning', 'ti-minus', 'Belum dikirim'], TANPA_WA: ['secondary', 'ti-minus', 'Tanpa nomor WA'] };
+<% const buka = st === 'DIBUKA'; const bisa = can('voting.kelola') && buka; const memilih = list.filter(x => x.memilih).length;
+   const GAYA = { TERKIRIM: ['success', 'ti-send', 'Terkirim ke WA'], ANTRE: ['warning', 'ti-clock', 'Antre'], GAGAL: ['danger', 'ti-circle-x', 'Gagal kirim'], BELUM: ['warning', 'ti-minus', 'Belum dikirim'], TANPA_WA: ['secondary', 'ti-minus', 'Tanpa nomor WA'] };
    const per = Math.ceil(list.length / 3); const parts = list.length > 8 ? [list.slice(0, per), list.slice(per, per * 2), list.slice(per * 2)] : [list];
    const teks = 'Mohon ikut memilih: ' + v.judul + '\nBatas: ' + u.waktu(v.selesai) + '\n\nBuka link ini, lalu masuk dengan akun rumah (username = blok, mis. b3):\n' + linkGrup; %>
 <%- include('../partials/page-header', { heading: u.esc(v.judul), sub: (buka ? 'Dibuka sampai ' : st === 'DITUTUP' ? 'Selesai, batas ' : 'Dibatalkan, batas ') + u.waktu(v.selesai) + (v.wajib ? ' · wajib' : '') + (v.rahasia ? ' · pilihan dirahasiakan' : ''), back: ['/admin/voting', 'Voting'] }) %>
@@ -20,20 +20,20 @@
 </div></div>
 
 <div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
-  <span><b><%= memilih %></b> dari <b><%= list.length %></b> rumah sudah memilih</span>
-  <% Object.entries(GAYA).forEach(([k, [w, ik, l]]) => { if (!jumlah[k] || k === 'MEMILIH') return; %><span class="text-nowrap"><i class="ti <%= ik %> text-<%= w %> me-1"></i><%= l %> <b><%= jumlah[k] %></b></span><% }) %>
+  <span><i class="ti ti-circle-check text-success me-1"></i><b><%= memilih %></b> dari <b><%= list.length %></b> rumah sudah memilih</span>
+  <% Object.entries(GAYA).forEach(([k, [w, ik, l]]) => { if (!jumlah[k]) return; %><span class="text-nowrap"><i class="ti <%= ik %> text-<%= w %> me-1"></i><%= l %> <b><%= jumlah[k] %></b></span><% }) %>
   <% if (can('voting.kelola') && (buka || !hasil.total)) { %><form class="ms-auto" method="post" action="/admin/voting/<%= v.id %>/<%= hasil.total ? 'batal' : 'hapus' %>" data-confirm="<%= hasil.total ? 'Batalkan voting ini? Suara yang masuk tidak dipakai.' : 'Hapus voting ini?' %>"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger p-0"><%= hasil.total ? 'Batalkan voting' : 'Hapus voting' %></button></form><% } %>
 </div>
 
 <div class="row g-3">
 <% parts.forEach(rows => { %>
   <div class="<%= parts.length > 1 ? 'col-md-6 col-xl-4' : 'col-12' %>"><div class="card card-lg"><table class="table mb-0 table-centered table-hover table-rapat tabel-pemilih">
-    <thead><tr><th style="width:3.6rem">Blok</th><th>Nama</th><th style="width:7.2rem">Status</th><% if (bisa) { %><th style="width:4.4rem"></th><% } %></tr></thead>
+    <thead><tr><th style="width:3.6rem">Blok</th><th>Nama</th><th style="width:7.2rem">Status WA</th><th style="width:4.4rem"></th></tr></thead>
     <tbody><% rows.forEach(x => { const [w, ik] = GAYA[x.st.kode]; %><tr>
       <td class="fw-bold"><%= x.kode %></td>
       <td class="text-truncate" title="<%= x.nama %>"><%= x.nama %></td>
       <td class="text-truncate text-<%= w %>" title="<%= x.st.ket %>"><i class="ti <%= ik %> me-1"></i><%= x.st.teks %></td>
-      <% if (bisa) { %><td class="text-end text-nowrap"><% if (x.link) { %><button type="button" class="btn btn-link" data-copy="<%= x.link %>" title="Salin link khusus rumah ini" aria-label="Salin link <%= x.kode %>"><i class="ti ti-copy"></i></button><button type="button" class="btn btn-link" data-catat="<%= x.id %>" data-nama="<%= x.kode %> <%= x.nama %>" title="Catatkan pilihannya" aria-label="Catatkan <%= x.kode %>"><i class="ti ti-pencil"></i></button><% } %></td><% } %>
+      <td class="text-end text-nowrap"><% if (x.memilih) { %><span class="text-success px-1" title="<%= x.memilih %>" role="img" aria-label="<%= x.memilih %>"><% if (!v.rahasia) { %><span class="visually-hidden"><%= x.memilih %></span><% } %><i class="ti ti-circle-check"></i></span><% } else if (x.link) { %><button type="button" class="btn btn-link" data-copy="<%= x.link %>" title="Salin link khusus rumah ini" aria-label="Salin link <%= x.kode %>"><i class="ti ti-copy"></i></button><button type="button" class="btn btn-link" data-catat="<%= x.id %>" data-nama="<%= x.kode %> <%= x.nama %>" title="Catatkan pilihannya" aria-label="Catatkan <%= x.kode %>"><i class="ti ti-pencil"></i></button><% } %></td>
     </tr><% }) %></tbody>
   </table></div></div>
 <% }) %>
