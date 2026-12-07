@@ -337,3 +337,10 @@ document.querySelectorAll('[data-menu-izin]').forEach(function (tr) {
     else if (e.target.checked) buka.checked = true;
   });
 });
+
+// Cetak selalu memakai tema terang; tema pilihan dikembalikan setelahnya.
+(function () {
+  var el = document.documentElement, lama = null;
+  window.addEventListener('beforeprint', function () { if (lama === null) { lama = el.getAttribute('data-bs-theme') || 'light'; el.setAttribute('data-bs-theme', 'light'); } });
+  window.addEventListener('afterprint', function () { if (lama !== null) { el.setAttribute('data-bs-theme', lama); lama = null; } });
+})();

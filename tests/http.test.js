@@ -428,6 +428,10 @@ test('cetak satu pengeluaran: rincian + tambahan + total', async () => {
     const r = await c.req(`/admin/pengeluaran/${id}/cetak`);
     assert.equal(r.status, 200);
     assert.match(r.text, /Beli semen/); assert.match(r.text, /Makan pekerja/); assert.match(r.text, /Rp1\.400\.000/);
+    assert.match(r.text, /doc-nama/); assert.doesNotMatch(r.text, /TANDA TANGAN WARGA/); // TTD warga hanya bila diminta
+    await prisma.penghunian.create({ data: { rumahId: D.a2.id, nama: 'Warga TTD' } });
+    assert.match((await c.req(`/admin/pengeluaran/${id}/cetak?warga=1`)).text, /TANDA TANGAN WARGA/);
+    await prisma.penghunian.deleteMany({ where: { nama: 'Warga TTD' } });
   }
   await prisma.pengeluaran.deleteMany({ where: { id: { in: [t.id, p.id] } } });
 });

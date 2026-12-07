@@ -2,73 +2,56 @@
 <% const STATUS = { DRAFT: 'Draft', PENDING: 'Menunggu persetujuan', APPROVED: 'Disetujui', REJECTED: 'Ditolak', PAID: 'Sudah dibayar', CANCELLED: 'Dibatalkan' };
    const semua = [p, ...p.tambahan];
    const grand = semua.reduce((s, x) => s + x.nominal, 0);
-   const dibayar = semua.filter(x => x.status === 'PAID').reduce((s, x) => s + x.nominal, 0); %>
-<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+   const dibayar = semua.filter(x => x.status === 'PAID').reduce((s, x) => s + x.nominal, 0);
+   const tglPanjang = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }); %>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
   <a href="/admin/pengeluaran" class="btn btn-white"><i class="ti ti-chevron-left me-1"></i>Kembali</a>
-  <div class="d-flex gap-2">
-    <a class="btn btn-white" href="?warga=<%= denganWarga ? 0 : 1 %>"><i class="ti ti-<%= denganWarga ? 'user-off' : 'users' %> me-1"></i><%= denganWarga ? 'Tanpa TTD warga' : 'Sertakan TTD warga' %></a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-white" href="?warga=<%= denganWarga ? 0 : 1 %>"><i class="ti ti-<%= denganWarga ? 'x' : 'users' %> me-1"></i><%= denganWarga ? 'Hilangkan TTD warga' : 'Sertakan TTD warga' %></a>
     <button class="btn btn-primary" data-print><i class="ti ti-printer me-1"></i>Cetak / Simpan PDF</button>
   </div>
 </div>
 
-<div class="card card-lg laporan-blok mx-auto" style="max-width:52rem">
-  <div class="card-body p-6">
-    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
-      <div><div class="small text-secondary"><%= namaPerumahan %></div><h1 class="h4 mb-0">Laporan Pengeluaran</h1><div class="fw-semibold"><%= p.kategori %></div></div>
-      <div class="text-end small"><div><b><%= p.nomor %></b></div><div>Diajukan <%= u.tanggal(p.createdAt) %></div><div>Dana: <%= dana ? dana.nama : '—' %></div></div>
-    </div>
-    <p class="mb-4"><span class="text-secondary">Keterangan:</span> <%= p.alasan %></p>
+<div class="doc-laporan">
+  <%- include('../partials/kop', { namaPerumahan, judul: 'LAPORAN PENGELUARAN', sub: 'Nomor: ' + p.nomor }) %>
+  <table class="doc-info">
+    <tr><td>Keperluan</td><td>:</td><td><b><%= p.kategori %></b></td></tr>
+    <tr><td>Keterangan</td><td>:</td><td><%= p.alasan %></td></tr>
+    <tr><td>Sumber dana</td><td>:</td><td><%= dana ? dana.nama : '—' %></td></tr>
+    <tr><td>Tanggal pengajuan</td><td>:</td><td><%= u.tanggal(p.createdAt) %></td></tr>
+    <tr><td>Status</td><td>:</td><td><%= STATUS[p.status] || p.status %><%= p.dibayarAt ? ', ' + u.tanggal(p.dibayarAt) : '' %></td></tr>
+  </table>
 
-    <% semua.forEach((x, n) => { %>
-    <div class="mb-4">
-      <div class="d-flex justify-content-between align-items-baseline">
-        <h2 class="h6 mb-1"><%= n === 0 ? 'Rencana awal' : 'Tambahan ' + n %> <span class="small text-secondary fw-normal">· <%= x.nomor %> · <%= STATUS[x.status] || x.status %></span></h2>
-        <span class="small text-secondary"><%= u.tanggal(x.createdAt) %></span>
-      </div>
-      <% if (n > 0) { %><div class="small text-secondary mb-1">Alasan: <%= x.alasan %></div><% } %>
-      <table class="table table-sm mb-1">
-        <thead><tr><th style="width:2.5rem">No</th><th>Rincian</th><th class="text-end">Nominal</th></tr></thead>
-        <tbody>
-          <% if (x.rincian.length) { x.rincian.forEach((r, i) => { %><tr><td><%= i + 1 %></td><td><%= r.nama %></td><td class="text-end money"><%= u.rupiah(r.nominal) %></td></tr><% }) } else { %><tr><td>1</td><td><%= x.kategori %></td><td class="text-end money"><%= u.rupiah(x.nominal) %></td></tr><% } %>
-        </tbody>
-        <tfoot><tr class="fw-semibold"><td></td><td>Jumlah</td><td class="text-end money"><%= u.rupiah(x.nominal) %></td></tr></tfoot>
-      </table>
-      <div class="small text-secondary">Diajukan: <%= userMap[x.dibuatOlehId] || '—' %><% if (x.disetujuiOlehId) { %> · <%= x.status === 'REJECTED' ? 'Ditolak' : 'Disetujui' %>: <%= userMap[x.disetujuiOlehId] %> (<%= u.tanggal(x.disetujuiAt) %>)<% } %><% if (x.dibayarAt) { %> · Dibayar <%= u.tanggal(x.dibayarAt) %><% } %></div>
-    </div>
-    <% }) %>
-
-    <table class="table table-sm mb-5 border-top">
-      <% if (p.tambahan.length) { %>
-      <tr><td>Rencana awal</td><td class="text-end money"><%= u.rupiah(p.nominal) %></td></tr>
-      <tr><td>Tambahan (<%= p.tambahan.length %>)</td><td class="text-end money"><%= u.rupiah(grand - p.nominal) %></td></tr>
-      <% } %>
-      <tr class="fw-bold fs-5"><td>Total biaya</td><td class="text-end money"><%= u.rupiah(grand) %></td></tr>
-      <% if (dibayar !== grand) { %><tr class="small"><td>Sudah dibayar dari kas</td><td class="text-end money"><%= u.rupiah(dibayar) %></td></tr><% } %>
+  <% semua.forEach((x, n) => { %>
+    <% if (semua.length > 1) { %><div class="doc-subjudul"><%= n === 0 ? 'A. Rencana awal' : String.fromCharCode(65 + n) + '. Tambahan ' + n %></div><% } %>
+    <% if (n > 0) { %><div class="doc-catatan mb-1"><%= x.nomor %>, <%= u.tanggal(x.createdAt) %>, <%= (STATUS[x.status] || x.status).toLowerCase() %>. Alasan: <%= x.alasan %></div><% } %>
+    <table class="doc-tabel garis">
+      <thead><tr><th class="c" style="width:2.5rem">No</th><th>Uraian</th><th class="r" style="width:10rem">Jumlah</th></tr></thead>
+      <tbody><% (x.rincian.length ? x.rincian : [{ nama: x.kategori, nominal: x.nominal }]).forEach((r, i) => { %><tr><td class="c"><%= i + 1 %></td><td><%= r.nama %></td><td class="r"><%= u.rupiah(r.nominal) %></td></tr><% }) %></tbody>
+      <tfoot><tr><td colspan="2"><%= semua.length > 1 ? 'Jumlah' : 'TOTAL BIAYA' %></td><td class="r"><%= u.rupiah(x.nominal) %></td></tr></tfoot>
     </table>
+  <% }) %>
+  <% if (semua.length > 1 || dibayar !== grand) { %><table class="doc-tabel">
+    <% if (semua.length > 1) { %><tr class="doc-akhir"><td>TOTAL BIAYA</td><td class="r"><%= u.rupiah(grand) %></td></tr><% } %>
+    <% if (dibayar !== grand) { %><tr><td>Sudah dibayar dari kas</td><td class="r"><%= u.rupiah(dibayar) %></td></tr><% } %>
+  </table><% } %>
 
-    <div class="row text-center small mt-6">
-      <div class="col-4"><div>Dibuat oleh,<br>Bendahara</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1"><%= userMap[p.dibuatOlehId] || '' %></div></div>
-      <div class="col-4"><div>Diperiksa,<br>Sekretaris</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1">&nbsp;</div></div>
-      <div class="col-4"><div>Disetujui,<br>Ketua RT</div><div style="height:4.5rem"></div><div class="border-top mx-3 pt-1"><%= p.disetujuiOlehId ? userMap[p.disetujuiOlehId] : '' %></div></div>
+  <div class="doc-ttd">
+    <div class="tempat">Cikarang, <%= tglPanjang %></div>
+    <div class="kolom tiga">
+      <div><div>Dibuat oleh,<br>Bendahara</div><div class="garis-ttd"></div><b><%= userMap[p.dibuatOlehId] || '' %></b></div>
+      <div><div>Diperiksa oleh,<br>Sekretaris</div><div class="garis-ttd"></div></div>
+      <div><div>Disetujui oleh,<br>Ketua RT</div><div class="garis-ttd"></div><b><%= p.disetujuiOlehId && p.status !== 'REJECTED' ? userMap[p.disetujuiOlehId] : '' %></b></div>
     </div>
-    <div class="small text-secondary text-end mt-4">Dicetak <%= u.tanggal(new Date()) %></div>
   </div>
 </div>
 <% if (denganWarga && warga.length) { %>
-<div class="card card-lg laporan-blok mx-auto mt-6 halaman-baru" style="max-width:52rem">
-  <div class="card-body p-6">
-    <div class="border-bottom pb-3 mb-3">
-      <div class="small text-secondary"><%= namaPerumahan %></div>
-      <h2 class="h5 mb-0">Tanda Tangan Warga — Mengetahui &amp; Menyetujui</h2>
-      <div class="small">Pengeluaran <b><%= p.nomor %> <%= p.kategori %></b> · total <b><%= u.rupiah(grand) %></b></div>
-    </div>
-    <table class="table table-bordered table-sm mb-0 ttd-warga">
-      <thead><tr><th style="width:2.5rem" class="text-center">No</th><th style="width:5rem">Rumah</th><th>Nama</th><th style="width:40%" class="text-center">Tanda tangan</th></tr></thead>
-      <tbody>
-        <% warga.forEach((w, i) => { %><tr><td class="text-center"><%= i + 1 %></td><td class="fw-semibold"><%= w.kode %></td><td><%= w.nama %></td><td class="<%= i % 2 ? 'text-end' : '' %> small text-secondary"><%= i + 1 %>.</td></tr><% }) %>
-      </tbody>
-    </table>
-  </div>
+<div class="doc-laporan mt-6 halaman-baru">
+  <%- include('../partials/kop', { namaPerumahan, judul: 'TANDA TANGAN WARGA', sub: 'Mengetahui dan menyetujui pengeluaran ' + p.kategori + ' (' + p.nomor + ') sebesar ' + u.rupiah(grand) }) %>
+  <table class="doc-tabel garis ttd-warga">
+    <thead><tr><th style="width:2.5rem" class="c">No</th><th style="width:4.5rem" class="c">Blok</th><th>Nama</th><th style="width:40%" class="c">Tanda tangan</th></tr></thead>
+    <tbody><% warga.forEach((w, i) => { %><tr><td class="c"><%= i + 1 %></td><td class="c"><b><%= w.kode %></b></td><td><%= w.nama %></td><td class="<%= i % 2 ? 'c' : '' %>"><%= i + 1 %>.</td></tr><% }) %></tbody>
+  </table>
 </div>
 <% } %>
 <%- include('../partials/foot') %>

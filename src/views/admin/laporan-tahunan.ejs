@@ -18,11 +18,7 @@
 </div>
 
 <div class="doc-laporan">
-  <div class="doc-kop">
-    <div class="doc-judul"><%= bag === 'laporan' ? 'LAPORAN KEUANGAN' : bag === 'pembayaran' ? 'RINCIAN PENERIMAAN IURAN' : bag === 'pengeluaran' ? 'RINCIAN PENGELUARAN' : 'DAFTAR TAGIHAN & TUNGGAKAN' %></div>
-    <div class="doc-sub"><%= namaPerumahan.toUpperCase() %></div>
-    <div>Periode 1 Januari – 31 Desember <%= d.tahun %></div>
-  </div>
+  <%- include('../partials/kop', { namaPerumahan, judul: bag === 'laporan' ? 'LAPORAN KEUANGAN' : bag === 'pembayaran' ? 'RINCIAN PENERIMAAN IURAN' : bag === 'pengeluaran' ? 'RINCIAN PENGELUARAN' : 'DAFTAR TAGIHAN & TUNGGAKAN', sub: 'Periode 1 Januari – 31 Desember ' + d.tahun }) %>
 
   <% if (bag === 'laporan') { %>
   <table class="doc-tabel">

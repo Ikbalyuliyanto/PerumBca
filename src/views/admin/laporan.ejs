@@ -66,11 +66,7 @@
    const sumK = entries.filter(e => e.arah === 'KELUAR').reduce((a, e) => a + e.nominal, 0);
    const filt = [query.dana ? 'Dana: ' + ((dana.find(x => x.id == query.dana) || {}).nama || '') : '', query.jenis ? 'Jenis: ' + (u.JENIS_KAS[query.jenis] || query.jenis) : '', query.blok ? 'Blok ' + query.blok : '', query.rumah ? 'Rumah ' + String(query.rumah).toUpperCase() : ''].filter(Boolean); %>
 <div class="d-none d-print-block doc-laporan">
-  <div class="doc-kop">
-    <div class="doc-judul">LAPORAN BUKU KAS</div>
-    <div class="doc-sub"><%= namaPerumahan.toUpperCase() %></div>
-    <div>Periode <%= u.periodeLabel(dariP) %> – <%= u.periodeLabel(sampaiP) %><%= filt.length ? ' · ' + filt.join(' · ') : '' %></div>
-  </div>
+  <%- include('../partials/kop', { namaPerumahan, judul: 'LAPORAN BUKU KAS', sub: 'Periode ' + u.periodeLabel(dariP) + ' – ' + u.periodeLabel(sampaiP) + (filt.length ? ' · ' + filt.join(' · ') : '') }) %>
 
   <div class="doc-subjudul">A. Ringkasan per dana</div>
   <table class="doc-tabel garis">

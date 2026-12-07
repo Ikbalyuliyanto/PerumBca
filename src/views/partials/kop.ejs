@@ -1,0 +1,3 @@
+<%# Kop dokumen cetak. Parameter: namaPerumahan, judul, sub (opsional) %>
+<div class="doc-kop"><div class="doc-nama"><%= namaPerumahan.toUpperCase() %></div><div>Pengurus Perumahan</div></div>
+<div class="doc-kepala"><div class="doc-judul"><%= judul %></div><% if (locals.sub) { %><div><%= sub %></div><% } %></div>

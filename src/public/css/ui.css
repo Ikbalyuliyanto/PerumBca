@@ -147,3 +147,31 @@ summary::-webkit-details-marker { display: none; }
   .saring-kas select { width: 100% !important; }
   .saring-kas input { flex: 1; min-width: 0; width: auto !important; }
 }
+
+/* Dokumen cetak: kop perumahan, selalu hitam di atas putih (juga saat mode gelap) */
+.doc-nama { font-weight: 800; font-size: 1.5rem; letter-spacing: .04em; line-height: 1.2; }
+.doc-kepala { text-align: center; margin-bottom: 1rem; }
+.doc-kepala .doc-judul { text-decoration: underline; text-underline-offset: .2em; }
+.doc-info { margin-bottom: 1rem; }
+.doc-info td { padding: .12rem .4rem .12rem 0; vertical-align: top; }
+.doc-info td:first-child { white-space: nowrap; width: 9rem; }
+.doc-ttd .kolom.tiga > div { width: 31%; }
+.doc-ttd .kolom.tiga .garis-ttd { margin: 0 .75rem .2rem; }
+.doc-laporan, .doc-laporan td, .doc-laporan th { color: #000; }
+.doc-laporan .doc-catatan, .doc-laporan .doc-tabel .tgl, .doc-laporan .doc-tabel .kosong, .doc-laporan .doc-tabel.garis tr.sub td { color: #222; }
+.doc-laporan .doc-tabel.garis th, .doc-laporan .doc-tabel.garis td { border-color: #444; }
+.doc-laporan .doc-tabel .merah { color: #b91c1c; }
+@media print {
+  html, body, #content { background: #fff !important; color: #000 !important; }
+  .doc-laporan { font-size: 11.5pt; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .doc-laporan .doc-tabel.garis { font-size: 10.5pt; }
+  .doc-laporan .doc-catatan { font-size: 10pt; }
+  .doc-laporan *, .doc-laporan .doc-tabel .merah { color: #000 !important; }
+}
+.doc-laporan .ttd-warga td { vertical-align: middle; }
+@media print { body:has(.doc-laporan) #content, body:has(.doc-laporan) #content > * { padding-top: 0 !important; margin-top: 0 !important; } }
+@media print {
+  body:has(.doc-laporan) #content, body:has(.doc-laporan) #content > * { padding-bottom: 0 !important; margin-bottom: 0 !important; min-height: 0 !important; height: auto !important; }
+  .doc-laporan > :last-child { margin-bottom: 0; }
+  .doc-laporan .ttd-warga td { height: 2.2rem; }
+}
