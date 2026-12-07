@@ -1,8 +1,8 @@
 <%- include('../partials/head') %>
 <%
   const statusOf = (r) => r.bebas ? 'BEBAS' : r.sisa === 0 ? 'LUNAS' : (Object.values(r.per).some(s => s === 'LUNAS' || s === 'SEBAGIAN') ? 'SEBAGIAN' : 'BELUM');
-  const half = Math.ceil(list.length / 2);
-  const parts = list.length > 8 ? [list.slice(0, half), list.slice(half)] : [list];
+  const per = Math.ceil(list.length / 3);
+  const parts = list.length > 8 ? [list.slice(0, per), list.slice(per, per * 2), list.slice(per * 2)] : [list];
 %>
 <%- include('../partials/page-header', { heading: 'Bayar Iuran', sub: 'Klik <i class="ti ti-cash"></i> untuk membayar, <i class="ti ti-search"></i> untuk melihat detail.' }) %>
   <div class="period-nav"><a href="?periode=<%= prev %>" aria-label="Bulan sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= u.periodeLabel(periode) %></span><a href="?periode=<%= next %>" aria-label="Bulan berikutnya"><i class="ti ti-chevron-right"></i></a></div>
@@ -30,9 +30,9 @@
 <form method="post" action="/admin/bayar/semua" data-confirm="Lunaskan semua iuran <%= u.periodeLabel(periode) %> untuk rumah yang dicentang?">
   <%- include('../partials/csrf') %>
   <input type="hidden" name="periode" value="<%= periode %>">
-  <div class="row g-6">
+  <div class="row g-4">
   <% parts.forEach(rows => { %>
-    <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>">
+    <div class="<%= parts.length > 1 ? 'col-md-6 col-xl-4' : 'col-12' %>">
       <div class="card card-lg h-100">
         <div class="table-responsive">
           <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
