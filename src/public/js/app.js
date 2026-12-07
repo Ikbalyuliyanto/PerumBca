@@ -40,7 +40,12 @@
   // Salin teks: <button data-copy="teks">
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
-      navigator.clipboard.writeText(b.getAttribute('data-copy')).then(function () { b.textContent = 'Tersalin'; });
+      var teks = b.getAttribute('data-copy'), ok = function () { b.textContent = 'Tersalin'; };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(teks).then(ok); return; }
+      var t = document.createElement('textarea'); t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      if (document.execCommand('copy')) ok(); else window.prompt('Salin link ini:', teks);
+      t.remove();
     });
   });
 

@@ -8,6 +8,8 @@ const { audit } = require('../../lib/audit');
 const { requirePerm } = require('../../middleware/auth');
 const voting = require('../../modules/voting/service');
 
+const pesanKirim = (h) => `Link memilih diantrekan ke WA ${h.antre} rumah.${h.tanpaWa ? ` ${h.tanpaWa} rumah belum punya nomor WA, bagikan link grupnya.` : ''}${!h.antre && h.belum > h.tanpaWa ? ' Yang lain sudah dikirimi hari ini.' : ''}`;
+
 const r = express.Router();
 const lihat = requirePerm('voting.lihat'), kelola = requirePerm('voting.kelola');
 const id = (req) => Number(req.params.id) || 0;
@@ -32,7 +34,9 @@ r.post('/voting', kelola, async (req, res) => {
   const selesai = new Date(`${b.tanggal}T${b.jam}:00+07:00`);
   const v = await voting.buat({ judul: b.judul, keterangan: b.keterangan, selesai, wajib: req.body.wajib === 'on', rahasia: req.body.rahasia === 'on', opsi: [].concat(req.body.opsi || []), userId: req.user.id });
   await audit(req, 'VOTING_BUAT', 'Voting', v.id, { judul: v.judul, selesai });
-  req.flash('success', 'Voting dibuka. Warga sudah bisa memilih dari halamannya.');
+  const h = req.body.kirimWa === 'on' ? await voting.kirimLink(v.id) : null;
+  if (h) await audit(req, 'VOTING_KIRIM_LINK', 'Voting', v.id, h);
+  req.flash('success', `Voting dibuka.${h ? ' ' + pesanKirim(h) : ''}`);
   res.redirect(`/admin/voting/${v.id}`);
 });
 
@@ -47,7 +51,9 @@ r.get('/voting/:id', lihat, async (req, res) => {
   // Rumah yang sudah memilih tapi kini kosong tetap dihitung.
   const ada = new Set(pemilih.map((x) => x.id));
   for (const s of v.suara) if (!ada.has(s.rumahId)) sudah.push(baris(s.rumah.kode, '(kini kosong)', s));
-  res.render('admin/voting-detail', { title: v.judul, v, st: voting.statusTampil(v), hasil: await voting.hitung(v), sudah, belum: pemilih.filter((x) => !suara.has(x.id)) });
+  const kelolaBisa = req.can('voting.kelola') && voting.statusTampil(v) === 'DIBUKA';
+  const rumah = kelolaBisa ? new Map((await prisma.rumah.findMany({ where: { aktif: true } })).map((x) => [x.id, x])) : null;
+  res.render('admin/voting-detail', { linkGrup: voting.linkGrup(v.id), title: v.judul, v, st: voting.statusTampil(v), hasil: await voting.hitung(v), sudah, belum: pemilih.filter((x) => !suara.has(x.id)).map((x) => ({ ...x, link: rumah ? voting.linkRumah(v.id, rumah.get(x.id)) : null })) });
 });
 
 r.post('/voting/:id/catat', kelola, async (req, res) => {
@@ -59,9 +65,9 @@ r.post('/voting/:id/catat', kelola, async (req, res) => {
 });
 
 r.post('/voting/:id/ingatkan', kelola, async (req, res) => {
-  const h = await voting.ingatkan(id(req));
-  await audit(req, 'VOTING_INGATKAN', 'Voting', id(req), h);
-  req.flash(h.antre ? 'success' : 'info', `${h.antre} pesan WA diantrekan.${h.tanpaWa ? ` ${h.tanpaWa} rumah belum punya nomor WA.` : ''}${!h.antre && h.belum > h.tanpaWa ? ' Yang lain sudah diingatkan hari ini.' : ''}`);
+  const h = await voting.kirimLink(id(req));
+  await audit(req, 'VOTING_KIRIM_LINK', 'Voting', id(req), h);
+  req.flash(h.antre ? 'success' : 'info', pesanKirim(h));
   res.redirect(`/admin/voting/${id(req)}`);
 });
 

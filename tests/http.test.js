@@ -418,6 +418,18 @@ test('voting: satu rumah satu suara, rahasia, catat pengurus, tutup, hasil untuk
   const w = new Client();
   const url = '/r/' + link.tokenFor(D.a1);
   assert.match((await w.req(url)).text, /Wajib memilih/);
+  // Link pribadi (WA) langsung ke halaman memilih; link grup minta login dulu lalu diteruskan ke rumahnya.
+  assert.match((await w.req(url + '/voting/' + id)).text, /Kirim pilihan/);
+  const g = new Client();
+  assert.equal((await g.req('/voting/' + id)).location, '/login');
+  assert.equal((await g.login('warga1', 'rahasia-sekali-123')).location, '/voting/' + id);
+  assert.equal((await g.req('/voting/' + id)).location, url + '/voting/' + id);
+  // Buat voting dengan "kirim WA": hanya rumah yang punya nomor, isinya link pribadi.
+  const b2 = await post('/admin/voting', [...isi, ['kirimWa', 'on'], ['opsi', 'Ya'], ['opsi', 'Tidak']]);
+  const id2 = Number(b2.location.split('/').pop());
+  const pesan = await prisma.waPesan.findMany({ where: { jenis: 'VOTING' } });
+  assert.equal(pesan.length, 1); assert.ok(pesan[0].isi.includes(url + '/voting/' + id2));
+  await prisma.waPesan.deleteMany({ where: { jenis: 'VOTING' } }); await prisma.voting.delete({ where: { id: id2 } });
   const wt = await w.csrf(url);
   const pilih = (opsiId) => w.req(url + '/voting/' + id, { method: 'POST', form: { _csrf: wt, opsiId: String(opsiId) } });
   const suaraA1 = () => prisma.votingSuara.findFirst({ where: { rumahId: D.a1.id } });

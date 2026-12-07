@@ -104,11 +104,27 @@ r.post('/r/:token/profil', resolve, async (req, res) => {
   res.redirect(`/r/${req.params.token}`);
 });
 
+// Halaman memilih: tujuan link pribadi dari WA.
+r.get('/r/:token/voting/:id', resolve, async (req, res) => {
+  const v = (await voting.untukRumah(req.rumah.id)).filter((x) => x.id === Number(req.params.id));
+  const penghuni = await prisma.penghunian.findFirst({ where: { rumahId: req.rumah.id, selesai: null }, orderBy: { mulai: 'desc' } });
+  res.render('warga/voting', { title: v[0]?.judul || 'Voting', rumah: req.rumah, penghuni, votingList: v });
+});
+
+// Link umum (grup WA): masuk dengan akun rumah, lalu diteruskan ke halaman memilih rumahnya.
+r.get('/voting/:id', requireLogin, async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const rumah = await prisma.rumah.findMany({ where: { id: { in: req.user.rumahIds } }, orderBy: { kode: 'asc' } });
+  if (!rumah.length) throw new AppError('Akun ini tidak terhubung ke rumah. Keluar dulu, lalu masuk dengan akun rumah (username = blok, mis. b3).', 403);
+  if (rumah.length === 1) return res.redirect(`/r/${link.tokenFor(rumah[0])}/voting/${id}`);
+  res.render('warga/akun', { title: 'Rumah saya', rumah: rumah.map((x) => ({ ...x, token: `${link.tokenFor(x)}/voting/${id}` })) });
+});
+
 r.post('/r/:token/voting/:id', resolve, async (req, res) => {
   const v = await voting.pilih(Number(req.params.id) || 0, req.rumah.id, Number(req.body.opsiId) || 0);
   await audit(req, 'VOTING_PILIH', 'Voting', v.id, { rumah: req.rumah.kode }); // pilihannya sengaja tidak dicatat
   req.flash('success', 'Pilihan Anda tersimpan. Terima kasih.');
-  res.redirect(`/r/${req.params.token}`);
+  res.redirect(`/r/${req.params.token}/voting/${v.id}`);
 });
 
 r.get('/r/:token/kuitansi/:id', resolve, async (req, res) => {

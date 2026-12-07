@@ -5,6 +5,7 @@ const { AppError, waktu } = require('../../lib/util');
 const akun = require('../warga/akun');
 const link = require('../warga/link');
 const wa = require('../wa/service');
+const config = require('../../config');
 
 const terbuka = (v) => v.status === 'DIBUKA' && v.selesai > new Date();
 /** Status tampilan; lewat batas waktu = ditutup walau belum ditutup manual. */
@@ -79,8 +80,14 @@ exports.untukRumah = async (rumahId) => {
   return out.sort((a, b) => b.buka - a.buka || Boolean(a.pilihan) - Boolean(b.pilihan));
 };
 
-/** Antrekan WA ke rumah yang belum memilih (paling banyak sekali sehari per rumah). */
-exports.ingatkan = async (id) => {
+/** Link pribadi satu rumah langsung ke voting ini (tanpa login). */
+const linkRumah = (id, rumah) => `${link.urlFor(rumah)}/voting/${id}`;
+exports.linkRumah = linkRumah;
+/** Link umum untuk grup WA: warga masuk dengan akun rumahnya dulu. */
+exports.linkGrup = (id) => `${config.APP_URL.replace(/\/$/, '')}/voting/${id}`;
+
+/** Kirim link memilih lewat WA ke rumah yang belum memilih (paling banyak sekali sehari per rumah). */
+exports.kirimLink = async (id) => {
   const v = await prisma.voting.findUnique({ where: { id }, include: { suara: { select: { rumahId: true } } } });
   if (!v || !terbuka(v)) throw new AppError('Voting sudah ditutup.');
   const sudah = new Set(v.suara.map((x) => x.rumahId));
@@ -90,7 +97,7 @@ exports.ingatkan = async (id) => {
   let antre = 0;
   for (const x of belum) {
     if (!x.ph.noWa) continue;
-    const isi = `Assalamualaikum ${x.ph.nama} (blok ${x.kode}),\n\nMohon ikut memilih: *${v.judul}*\nBatas: ${waktu(v.selesai)}\n\nPilih di sini: ${link.urlFor(rumah.get(x.id))}`;
+    const isi = `Assalamualaikum ${x.ph.nama} (blok ${x.kode}),\n\nMohon ikut memilih: *${v.judul}*\nBatas: ${waktu(v.selesai)}\n\nPilih lewat link ini:\n${linkRumah(id, rumah.get(x.id))}\n\nLink ini khusus untuk rumah Anda, jangan dibagikan.`;
     if (await wa.enqueue({ tujuan: x.ph.noWa, jenis: 'VOTING', isi, rumahId: x.id, refKey: `voting:${id}:${x.id}:${hari}` })) antre++;
   }
   return { belum: belum.length, antre, tanpaWa: belum.filter((x) => !x.ph.noWa).length };

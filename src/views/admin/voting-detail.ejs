@@ -2,7 +2,7 @@
 <% const buka = st === 'DIBUKA'; const bisa = can('voting.kelola'); %>
 <%- include('../partials/page-header', { heading: u.esc(v.judul), sub: (buka ? 'Dibuka sampai ' : st === 'DITUTUP' ? 'Selesai, batas ' : 'Dibatalkan, batas ') + u.waktu(v.selesai) + (v.wajib ? ' · wajib' : '') + (v.rahasia ? ' · pilihan dirahasiakan' : ''), back: ['/admin/voting', 'Voting'] }) %>
   <% if (bisa && buka) { %><div class="d-flex flex-wrap gap-2">
-    <% if (belum.length) { %><form method="post" action="/admin/voting/<%= v.id %>/ingatkan" data-confirm="Kirim pengingat WA ke rumah yang belum memilih?"><%- include('../partials/csrf') %><button class="btn btn-white"><i class="ti ti-brand-whatsapp me-1"></i>Ingatkan yang belum</button></form><% } %>
+    <% if (belum.length) { %><form method="post" action="/admin/voting/<%= v.id %>/ingatkan" data-confirm="Kirim link memilih ke WA rumah yang belum memilih?"><%- include('../partials/csrf') %><button class="btn btn-white"><i class="ti ti-brand-whatsapp me-1"></i>Kirim link ke yang belum</button></form><% } %>
     <form method="post" action="/admin/voting/<%= v.id %>/tutup" data-confirm="Tutup voting sekarang? Warga tidak bisa memilih lagi dan hasilnya langsung terlihat."><%- include('../partials/csrf') %><button class="btn btn-primary"><i class="ti ti-lock me-1"></i>Tutup voting</button></form>
   </div><% } %>
 </div>
@@ -15,12 +15,20 @@
       <% if (st === 'DITUTUP' && hasil.total) { %><div class="alert alert-success mb-0 py-2"><%= hasil.pemenang.length > 1 ? 'Seri: ' + hasil.pemenang.join(', ') : 'Terbanyak: ' + hasil.pemenang[0] %></div><% } %>
       <% if (buka) { %><div class="small text-secondary">Warga baru melihat hasil setelah voting ditutup.</div><% } %>
     </div></div>
+    <% if (bisa && buka) { const teks = 'Mohon ikut memilih: ' + v.judul + '\nBatas: ' + u.waktu(v.selesai) + '\n\nBuka link ini, lalu masuk dengan akun rumah (username = blok, mis. b3):\n' + linkGrup; const tanpa = belum.filter(x => !x.ph.noWa).length; %>
+    <div class="card card-lg mt-4"><div class="card-body">
+      <h5 class="mb-1">Link untuk grup WA</h5>
+      <p class="small text-secondary mb-2">Warga masuk dengan akun rumahnya, lalu langsung ke halaman memilih.<% if (tanpa) { %> Ada <b><%= tanpa %> rumah</b> yang belum memilih dan belum punya nomor WA.<% } %></p>
+      <div class="input-group input-group-sm mb-2"><input class="form-control" value="<%= linkGrup %>" readonly aria-label="Link grup"><button type="button" class="btn btn-white" data-copy="<%= linkGrup %>">Salin</button></div>
+      <a class="btn btn-success btn-sm w-100" target="_blank" rel="noopener" href="https://wa.me/?text=<%= encodeURIComponent(teks) %>"><i class="ti ti-brand-whatsapp me-1"></i>Bagikan ke grup WA</a>
+    </div></div>
+    <% } %>
     <% if (bisa && (buka || !hasil.total)) { %><form class="mt-2 text-end" method="post" action="/admin/voting/<%= v.id %>/<%= hasil.total ? 'batal' : 'hapus' %>" data-confirm="<%= hasil.total ? 'Batalkan voting ini? Suara yang masuk tidak dipakai.' : 'Hapus voting ini?' %>"><%- include('../partials/csrf') %><button class="btn btn-link btn-sm text-danger"><%= hasil.total ? 'Batalkan voting' : 'Hapus voting' %></button></form><% } %>
   </div>
   <div class="col-lg-7"><div class="row g-4">
     <div class="col-md-6"><div class="card card-lg"><div class="px-3 py-2 fw-semibold">Belum memilih (<%= belum.length %>)</div>
       <table class="table mb-0 table-rapat table-centered"><tbody>
-        <% belum.forEach(x => { %><tr><td class="fw-bold" style="width:3.5rem"><%= x.kode %></td><td><%= x.ph.nama %></td><td class="text-end"><% if (bisa && buka) { %><button type="button" class="btn btn-white btn-sm btn-ikon" data-catat="<%= x.id %>" data-nama="<%= x.kode %> <%= x.ph.nama %>" title="Catatkan pilihannya" aria-label="Catatkan <%= x.kode %>"><i class="ti ti-pencil"></i></button><% } %></td></tr><% }) %>
+        <% belum.forEach(x => { %><tr><td class="fw-bold" style="width:3.5rem"><%= x.kode %></td><td><%= x.ph.nama %></td><td class="text-end text-nowrap"><% if (x.link) { %><button type="button" class="btn btn-white btn-sm btn-ikon" data-copy="<%= x.link %>" title="Salin link khusus rumah ini" aria-label="Salin link <%= x.kode %>"><i class="ti ti-copy"></i></button> <% } %><% if (bisa && buka) { %><button type="button" class="btn btn-white btn-sm btn-ikon" data-catat="<%= x.id %>" data-nama="<%= x.kode %> <%= x.ph.nama %>" title="Catatkan pilihannya" aria-label="Catatkan <%= x.kode %>"><i class="ti ti-pencil"></i></button><% } %></td></tr><% }) %>
         <% if (!belum.length) { %><tr><td class="text-secondary">Semua sudah memilih.</td></tr><% } %>
       </tbody></table></div></div>
     <div class="col-md-6"><div class="card card-lg"><div class="px-3 py-2 fw-semibold">Sudah memilih (<%= sudah.length %>)</div>

@@ -1,0 +1,8 @@
+<%- include('../partials/head') %>
+<div class="row justify-content-center"><div class="col-xl-6 col-lg-8">
+  <p class="mb-3">Memilih untuk <b>blok <%= rumah.kode %></b><%= penghuni ? ', ' + penghuni.nama : '' %></p>
+  <%- include('../partials/voting-warga', { votingList, token }) %>
+  <% if (!votingList.length) { %><div class="card card-lg mb-6"><div class="card-body text-center py-6">Voting tidak ditemukan, sudah dibatalkan, atau rumah ini tidak terdaftar sebagai pemilih.</div></div><% } %>
+  <a class="btn btn-white w-100" href="/r/<%= token %>"><i class="ti ti-home me-1"></i>Lihat iuran rumah saya</a>
+</div></div>
+<%- include('../partials/foot') %>

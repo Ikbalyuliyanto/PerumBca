@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'Voting', sub: 'Satu rumah satu suara. Warga memilih dari halamannya masing-masing.' }) %>
+<%- include('../partials/page-header', { heading: 'Voting', sub: 'Satu rumah satu suara. Warga memilih lewat link yang dikirim ke WA.' }) %>
   <div class="d-flex flex-wrap gap-2"><% if (user.rumahIds.length) { %><a class="btn btn-white" href="/warga"><i class="ti ti-home me-1"></i>Halaman rumah saya</a><% } %><% if (can('voting.kelola')) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#m-voting"><i class="ti ti-plus me-1"></i>Buat voting</button><% } %></div>
 </div>
 <div class="card card-lg"><table class="table mb-0 table-centered table-hover table-rapat tabel-voting">
@@ -25,6 +25,7 @@
     <div data-opsi-list><% ['mis. Setuju', 'mis. Tidak setuju'].forEach(p => { %><input name="opsi" class="form-control mb-2" maxlength="100" placeholder="<%= p %>" aria-label="Pilihan"><% }) %></div>
     <button type="button" class="btn btn-link btn-sm px-0 mb-3" data-tambah-opsi><i class="ti ti-plus me-1"></i>Tambah pilihan</button>
     <div class="row g-3 mb-3"><div class="col-7"><label class="form-label" for="vt">Batas memilih</label><input id="vt" type="date" name="tanggal" class="form-control" value="<%= batas %>" required></div><div class="col-5"><label class="form-label" for="vw">Jam (WIB)</label><input id="vw" type="time" name="jam" class="form-control" value="21:00" required></div></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="kirimWa" id="vwa" checked><label class="form-check-label" for="vwa">Langsung kirim link memilih ke WA warga</label></div>
     <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="wajib" id="vwj" checked><label class="form-check-label" for="vwj">Wajib diikuti semua rumah</label></div>
     <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="rahasia" id="vr" checked><label class="form-check-label" for="vr">Rahasiakan pilihan tiap rumah</label></div>
     <div class="form-text">Pilihan dan batas waktu tidak bisa diubah setelah voting dibuka.</div>
