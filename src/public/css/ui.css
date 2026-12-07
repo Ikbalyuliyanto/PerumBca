@@ -187,3 +187,13 @@ summary::-webkit-details-marker { display: none; }
 .tabel-pemilih > tbody > tr > td { padding-top: .15rem; padding-bottom: .15rem; height: 1.75rem; }
 .tabel-pemilih .btn-link { padding: 0 .3rem; font-size: 1rem; line-height: 1.2; color: var(--ds-secondary-color); }
 .tabel-pemilih .btn-link:hover { color: var(--ds-primary); }
+
+/* Jendela konfirmasi */
+.dialog-app { width: min(24rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--ds-border-color); border-radius: 1rem; background: var(--ds-body-bg); color: var(--ds-body-color); text-align: center; box-shadow: 0 1rem 3rem rgba(0, 0, 0, .35); }
+.dialog-app[open] { animation: dialog-masuk .15s ease-out; }
+.dialog-app::backdrop { background: rgba(0, 0, 0, .55); }
+.dialog-ikon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin: 0 auto .9rem; border-radius: 50%; font-size: 1.6rem; }
+.dialog-tombol { display: flex; gap: .6rem; margin-top: 1.4rem; }
+.dialog-tombol .btn { flex: 1; }
+@keyframes dialog-masuk { from { opacity: 0; transform: translateY(.5rem) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dialog-app[open] { animation: none; } }

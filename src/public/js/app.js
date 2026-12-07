@@ -1,9 +1,56 @@
 // Skrip kecil tanpa inline JS (CSP ketat).
 (function () {
+  // Jendela tanya/pesan milik aplikasi (pengganti confirm & alert bawaan browser).
+  // <dialog> selalu di lapisan teratas, jadi aman dipakai dari dalam modal Bootstrap.
+  function jendela(o) {
+    return new Promise(function (selesai) {
+      var d = document.createElement('dialog');
+      d.className = 'dialog-app';
+      d.setAttribute('aria-labelledby', 'dialog-judul');
+      var buat = function (tag, kelas, teks) { var el = document.createElement(tag); el.className = kelas; if (teks) el.textContent = teks; return el; };
+      var ikon = buat('div', 'dialog-ikon bg-' + o.warna + '-subtle text-' + o.warna + '-emphasis');
+      ikon.appendChild(buat('i', 'ti ' + o.ikon));
+      var judul = buat('h5', 'mb-1', o.judul); judul.id = 'dialog-judul';
+      d.appendChild(ikon); d.appendChild(judul);
+      if (o.isi) d.appendChild(buat('p', 'text-secondary mb-0 text-break', o.isi));
+      var bar = buat('div', 'dialog-tombol');
+      var tutup = function (v) { d.close(); d.remove(); selesai(v); };
+      if (o.batal) { var b = buat('button', 'btn btn-white', o.batal); b.type = 'button'; b.onclick = function () { tutup(false); }; bar.appendChild(b); }
+      var y = buat('button', 'btn btn-' + (o.warna === 'danger' ? 'danger' : 'primary'), o.ya); y.type = 'button'; y.onclick = function () { tutup(true); }; bar.appendChild(y);
+      d.appendChild(bar);
+      d.addEventListener('cancel', function (e) { e.preventDefault(); tutup(false); }); // tombol Esc
+      d.addEventListener('mousedown', function (e) { if (e.target === d) tutup(false); }); // klik di luar
+      document.body.appendChild(d);
+      d.showModal();
+      // Tindakan berbahaya: fokus awal di "Kembali", supaya Enter tidak langsung menjalankannya.
+      (o.warna === 'danger' && o.batal ? bar.firstChild : y).focus();
+    });
+  }
+  window.beriTahu = function (pesan) { return jendela({ judul: 'Perhatian', isi: pesan, ya: 'Mengerti', warna: 'warning', ikon: 'ti-alert-triangle' }); };
+  window.tanya = function (pesan, labelYa) {
+    var t = pesan.indexOf('?'), awal = t > 0 && !/[.!] /.test(pesan.slice(0, t));
+    var bahaya = /hapus|batalkan|putuskan|diganti|diedit|tidak bisa dipakai|tutup/i.test(pesan);
+    return jendela({
+      judul: awal ? pesan.slice(0, t + 1) : 'Lanjutkan?',
+      isi: awal ? pesan.slice(t + 1).trim() : pesan.replace(/ *Lanjut(kan)?\?$/, ''),
+      ya: labelYa || 'Ya, lanjutkan', batal: 'Kembali', warna: bahaya ? 'danger' : 'success', ikon: bahaya ? 'ti-alert-triangle' : 'ti-circle-check',
+    });
+  };
+
   // Konfirmasi sebelum submit: <form data-confirm="pesan">
+  var disetujui = null;
   document.addEventListener('submit', function (e) {
-    var msg = e.target.getAttribute('data-confirm');
-    if (msg && !window.confirm(msg)) e.preventDefault();
+    var form = e.target, msg = form.getAttribute('data-confirm');
+    if (!msg || e.defaultPrevented) return;
+    if (disetujui === form) { disetujui = null; return; }
+    e.preventDefault();
+    var tombol = e.submitter, label = tombol ? tombol.textContent.trim().replace(/\s+/g, ' ') : '';
+    window.tanya(msg, label.length > 3 && label.length <= 32 ? label : '').then(function (ya) {
+      if (!ya) return;
+      disetujui = form;
+      form.requestSubmit(tombol && tombol.isConnected ? tombol : undefined); // tombol ikut terkirim (name/value)
+      disetujui = null;
+    });
   });
 
   // Format input uang: <input data-money>
@@ -44,7 +91,7 @@
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(teks).then(ok); return; }
       var t = document.createElement('textarea'); t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select();
-      if (document.execCommand('copy')) ok(); else window.prompt('Salin link ini:', teks);
+      if (document.execCommand('copy')) ok(); else beriTahu('Salin link ini: ' + teks);
       t.remove();
     });
   });
@@ -85,12 +132,12 @@
             onSuccess: function () { window.location.href = '/r/selesai'; },
             onPending: function () { window.location.href = '/r/selesai'; },
             onClose: function () { payBtn.disabled = false; },
-            onError: function () { alert('Pembayaran gagal.'); payBtn.disabled = false; },
+            onError: function () { beriTahu('Pembayaran gagal.'); payBtn.disabled = false; },
           });
         };
         document.body.appendChild(s);
       })
-      .catch(function (e) { alert(e.message); payBtn.disabled = false; });
+      .catch(function (e) { beriTahu(e.message); payBtn.disabled = false; });
   });
 })();
 
@@ -284,9 +331,9 @@ document.querySelectorAll('[data-print]').forEach(function (b) { b.addEventListe
   form.addEventListener('click', function (e) {
     var b = e.target.closest('[data-hapus-komponen]');
     if (!b) return;
-    if (body.querySelectorAll('tr').length <= 1) { alert('Minimal harus ada satu jenis iuran.'); return; }
+    if (body.querySelectorAll('tr').length <= 1) { beriTahu('Minimal harus ada satu jenis iuran.'); return; }
     var nama = (b.closest('tr').querySelector('input[name="nama"]') || {}).value || 'jenis iuran ini';
-    if (confirm('Hapus "' + nama + '"? Berlaku setelah klik Simpan. Tagihan lama tidak berubah.')) b.closest('tr').remove();
+    tanya('Hapus "' + nama + '"? Berlaku setelah klik Simpan. Tagihan lama tidak berubah.', 'Hapus').then(function (ya) { if (ya) b.closest('tr').remove(); });
   });
   form.addEventListener('submit', function () {
     body.querySelectorAll('tr').forEach(function (tr, i) { var cb = tr.querySelector('input[name="aktif"]'); if (cb) cb.value = String(i); });
@@ -324,7 +371,7 @@ document.querySelectorAll('form[data-rincian-form]').forEach(function (form) {
   box.querySelectorAll('.rincian-row').forEach(pasang);
   form.addEventListener('submit', function (e) {
     var ok = Array.prototype.some.call(box.querySelectorAll('.rincian-row'), function (r) { return r.querySelector('[name="r_nama"]').value.trim() && angka(r.querySelector('[name="r_nominal"]').value) > 0; });
-    if (!ok) { e.preventDefault(); alert('Isi minimal satu rincian (nama dan nominal).'); }
+    if (!ok) { e.preventDefault(); beriTahu('Isi minimal satu rincian (nama dan nominal).'); }
   });
 });
 
