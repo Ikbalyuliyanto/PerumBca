@@ -141,7 +141,7 @@
   var bisa = form.getAttribute("data-bisa") === "1";
   var periode = form.getAttribute("data-periode");
   var all = document.getElementById("dm-all");
-  var BADGE = { LUNAS: ["success", "Lunas"], SEBAGIAN: ["warning", "Sebagian"], BELUM: ["danger", "Belum"], BEBAS: ["secondary", "Tidak wajib"] };
+  var STATUS = { LUNAS: ["success", "Sudah dibayar", "ti-circle-check"], SEBAGIAN: ["warning", "Baru sebagian, ini sisanya", "ti-alert-triangle"], BELUM: ["danger", "Belum dibayar", "ti-circle-x"], BEBAS: ["secondary", "Tidak wajib", "ti-minus"] };
   var rp = function (n) { return "Rp" + Number(n || 0).toLocaleString("id-ID"); };
   function boxes() { return form.querySelectorAll("input[name=p]"); }
   function hitung() {
@@ -157,36 +157,41 @@
     b.addEventListener("click", function () {
       var d = JSON.parse(b.getAttribute("data-detail"));
       form.action = b.getAttribute("data-action");
-      document.getElementById("dm-title").textContent = "Rumah " + d.kode;
-      document.getElementById("dm-sub").textContent = d.nama || "";
+      document.getElementById("dm-title").textContent = d.nama || "Belum ada nama penghuni";
+      document.getElementById("dm-blok").textContent = d.kode;
       var ul = document.getElementById("dm-list"); ul.innerHTML = "";
       var bayarable = 0;
       d.items.forEach(function (it, i) {
-        var st = BADGE[it.st] || BADGE.BELUM;
-        var kurang = it.st === "BELUM" || it.st === "SEBAGIAN";
+        var st = STATUS[it.st] || STATUS.BELUM;
+        var pilih = bisa && (it.st === "BELUM" || it.st === "SEBAGIAN");
         var li = document.createElement("li");
-        li.className = "list-group-item d-flex justify-content-between align-items-center gap-3 px-4";
-        var lab = document.createElement("label");
-        lab.className = "d-flex align-items-center gap-3 mb-0 flex-grow-1" + (kurang && bisa ? "" : " opacity-75");
-        if (kurang && bisa) {
-          var c = document.createElement("input");
-          c.type = "checkbox"; c.className = "form-check-input m-0"; c.name = "p"; c.checked = true;
-          c.value = periode + "|" + it.kode; c.setAttribute("data-nominal", it.nominal);
-          lab.appendChild(c); bayarable++;
+        li.className = "list-group-item p-0";
+        var lab = document.createElement(pilih ? "label" : "div");
+        lab.className = "dm-baris" + (pilih ? " dm-pilih" : "");
+        var kiri;
+        if (pilih) {
+          kiri = document.createElement("input");
+          kiri.type = "checkbox"; kiri.className = "form-check-input m-0"; kiri.name = "p"; kiri.checked = true;
+          kiri.value = periode + "|" + it.kode; kiri.setAttribute("data-nominal", it.nominal);
+          bayarable++;
         } else {
-          var sp = document.createElement("span"); sp.style.width = "1em"; lab.appendChild(sp);
+          kiri = document.createElement("i");
+          kiri.className = "ti " + st[2] + " text-" + st[0];
         }
         var txt = document.createElement("div");
-        txt.innerHTML = "<div class=\"fw-semibold\"></div><div class=\"small text-secondary\"></div>";
+        txt.className = "flex-grow-1";
+        txt.innerHTML = "<div class=\"fw-semibold\"></div><div class=\"small\"></div>";
         txt.children[0].textContent = it.nama;
-        txt.children[1].textContent = it.st === "BEBAS" ? "—" : it.st === "LUNAS" ? "sudah dibayar" : (it.st === "SEBAGIAN" ? "sisa " : "") + rp(it.nominal);
-        lab.appendChild(txt);
-        var badge = document.createElement("span");
-        badge.className = "badge text-" + st[0] + "-emphasis bg-" + st[0] + "-subtle";
-        badge.textContent = st[1];
-        li.appendChild(lab); li.appendChild(badge); ul.appendChild(li);
+        txt.children[1].textContent = st[1];
+        txt.children[1].classList.add("text-" + st[0]);
+        var nom = document.createElement("div");
+        nom.className = "money fw-semibold" + (it.st === "BEBAS" ? " text-secondary" : "");
+        nom.textContent = it.st === "BEBAS" ? "—" : rp(it.nominal);
+        lab.appendChild(kiri); lab.appendChild(txt); lab.appendChild(nom);
+        li.appendChild(lab); ul.appendChild(li);
       });
       document.getElementById("dm-foot").classList.toggle("d-none", !bayarable);
+      document.getElementById("dm-petunjuk").classList.toggle("d-none", !bayarable);
       if (bayarable) hitung();
       modal.show();
     });

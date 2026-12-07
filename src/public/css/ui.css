@@ -89,3 +89,13 @@ summary::-webkit-details-marker { display: none; }
   body:has(.doc-laporan) .page-head { display: none !important; }
   .doc-laporan .doc-tabel tfoot { display: table-row-group; }
 }
+
+/* Jendela bayar/detail iuran */
+.dm-blok { flex: none; min-width: 3.5rem; padding: .35rem .6rem; border-radius: .75rem; text-align: center; }
+.dm-blok small { display: block; font-size: .7rem; line-height: 1.2; }
+.dm-blok span { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.dm-baris { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; }
+#detail-modal .modal-content { overflow: hidden; }
+.dm-baris > .ti { font-size: 1.25rem; line-height: 1; }
+.dm-baris > .form-check-input { flex: none; width: 1.25rem; height: 1.25rem; }
+.dm-pilih { cursor: pointer; }

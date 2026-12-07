@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'Rumah ' + rumah.kode, sub: u.esc(rumah.penghunian[0]?.nama || 'Belum ada nama penghuni'), back: ['/admin/bayar', 'Bayar Iuran'] }) %>
+<%- include('../partials/page-header', { heading: u.esc(rumah.penghunian[0]?.nama || 'Belum ada nama penghuni'), sub: 'Blok ' + u.esc(rumah.kode), back: ['/admin/bayar', 'Bayar Iuran'] }) %>
   <div class="period-nav"><a href="?tahun=<%= tahun - 1 %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= tahun %></span><a href="?tahun=<%= tahun + 1 %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a></div>
 </div>
 
