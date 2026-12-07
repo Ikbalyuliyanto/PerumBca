@@ -105,7 +105,7 @@ test('lewat web: unduh, impor menimpa data (cadangan dibuat), sesi berakhir, log
   const zip = await require('jszip').loadAsync(isi);
   const x = await zip.file('1-LIHAT-DATA.xlsx').async('nodebuffer');
   const wb = new (require('exceljs').Workbook)(); await wb.xlsx.load(x);
-  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Ringkasan', 'Warga', 'Tagihan', 'Pembayaran', 'Buku Kas', 'Pengeluaran']);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Ringkasan', 'Warga', 'Iuran 2026', 'Pembayaran', 'Buku Kas', 'Pengeluaran']);
   const teks = JSON.stringify(wb.worksheets.map((w) => w.getSheetValues()));
   assert.match(teks, /Pak Uji/); assert.match(teks, /6281\*+789/); assert.doesNotMatch(teks, /6281234567789/);
   fs.writeFileSync(path.join(KERJA, 'x.xlsx'), x);
