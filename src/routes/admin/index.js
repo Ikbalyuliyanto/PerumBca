@@ -43,5 +43,6 @@ r.use(require('./keuangan'));
 r.use(require('./ronda'));
 r.use(require('./akunWarga'));
 r.use(require('./sistem'));
+r.use(require('./pindah'));
 
 module.exports = r;

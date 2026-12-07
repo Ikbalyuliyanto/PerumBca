@@ -1,0 +1,37 @@
+<%- include('../partials/head') %>
+<%- include('../partials/page-header', { heading: 'Ekspor & Impor Data', sub: 'Untuk pindah ke server baru atau menyimpan cadangan lengkap.', back: ['/admin/pengaturan', 'Pengaturan'] }) %>
+</div>
+<div class="row g-4">
+  <div class="col-lg-6"><form method="post" action="/admin/pindah-data/ekspor" class="card card-lg h-100"><%- include('../partials/csrf') %>
+    <div class="card-body">
+      <h5><i class="ti ti-download me-1"></i>Ekspor <span class="fw-normal text-secondary">— di server lama</span></h5>
+      <p class="text-secondary">Mengunduh satu file berisi semua data: warga, iuran, pembayaran, buku kas, pengeluaran, ronda, akun, pengaturan, dan foto bukti.</p>
+      <div class="mb-3"><label class="form-label" for="e1">Buat password file</label><input id="e1" type="password" name="sandi" class="form-control" minlength="8" maxlength="200" required autocomplete="new-password"></div>
+      <div class="mb-3"><label class="form-label" for="e2">Ulangi password</label><input id="e2" type="password" name="ulang" class="form-control" minlength="8" maxlength="200" required autocomplete="new-password"></div>
+      <div class="form-text mb-3">Minimal 8 karakter. Dipakai lagi saat impor. Kalau lupa, file tidak bisa dibuka.</div>
+      <button class="btn btn-primary"><i class="ti ti-download me-1"></i>Unduh semua data</button>
+    </div>
+  </form></div>
+  <div class="col-lg-6"><form method="post" action="/admin/pindah-data/impor" enctype="multipart/form-data" class="card card-lg h-100" data-confirm="Semua data di server INI akan diganti dengan isi file. Lanjutkan?"><%- include('../partials/csrf') %>
+    <div class="card-body">
+      <h5><i class="ti ti-upload me-1"></i>Impor <span class="fw-normal text-secondary">— di server baru</span></h5>
+      <div class="alert alert-warning py-2">Semua data di server ini <b>diganti</b>, bukan digabung.</div>
+      <div class="mb-3"><label class="form-label" for="i1">File ekspor (.perumbca)</label><input id="i1" type="file" name="file" accept=".perumbca" class="form-control" required></div>
+      <div class="mb-3"><label class="form-label" for="i2">Password file</label><input id="i2" type="password" name="sandi" class="form-control" minlength="8" maxlength="200" required autocomplete="off"></div>
+      <div class="mb-3"><label class="form-label" for="i3">Ketik <b>GANTI</b> untuk melanjutkan</label><input id="i3" name="yakin" class="form-control" required autocomplete="off"></div>
+      <button class="btn btn-danger"><i class="ti ti-upload me-1"></i>Ganti semua data</button>
+      <div class="form-text mt-2">Setelah selesai Anda keluar otomatis. Masuk lagi memakai akun dari server lama.</div>
+    </div>
+  </form></div>
+</div>
+<div class="card card-lg mt-4"><div class="card-body">
+  <h5>Urutan pindah server</h5>
+  <ol class="mb-3">
+    <li>Pasang versi aplikasi yang sama di server baru.</li>
+    <li>Berhenti menginput di server lama, lalu ekspor.</li>
+    <li>Impor di server baru, lalu cocokkan saldo dan jumlah warga.</li>
+    <li>Matikan aplikasi di server lama supaya tagihan dan pesan WA tidak berjalan dua kali.</li>
+  </ol>
+  <b>Tidak ikut pindah:</b> koneksi WhatsApp (scan QR lagi di server baru) dan isi <code>.env</code>. Agar link tagihan yang sudah dibagikan ke warga tetap bisa dibuka, pakai <code>SESSION_SECRET</code> dan alamat yang sama dengan server lama.
+</div></div>
+<%- include('../partials/foot') %>

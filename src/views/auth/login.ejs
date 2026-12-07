@@ -22,6 +22,7 @@
       <div class="col-xl-4 col-lg-5 col-md-7 col-12">
         <div class="card card-lg mb-6">
           <div class="card-body p-6">
+            <% if (query.impor && !error) { %><div class="alert alert-success">Impor selesai. Masuk memakai akun dari server lama.</div><% } %>
             <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
             <form method="post" action="/login" autocomplete="on">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">

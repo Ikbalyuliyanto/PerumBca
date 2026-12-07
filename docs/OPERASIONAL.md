@@ -66,6 +66,19 @@ crontab -e   # 15 2 * * * /opt/perumbca/scripts/backup.sh >> /opt/perumbca/backu
 
 Kunci enkripsi ada di `/opt/perumbca/backup.key` (dibuat otomatis). **Simpan salinan kunci di luar STB.** Tanpa kunci itu, backup tidak bisa dipulihkan. Cara restore ada di komentar `scripts/backup.sh`.
 
+## Pindah server (ekspor & impor semua data)
+
+Menu **Pengaturan → Ekspor & impor semua data** (khusus Super Admin). Kedua server harus memakai versi aplikasi yang sama.
+
+1. Server lama: berhenti menginput, lalu ekspor. Hasilnya satu file `.perumbca` terenkripsi password (database + foto bukti).
+2. Server baru: impor file itu. Semua data server baru **diganti**. Kalau gagal di tengah, data sebelumnya tetap utuh.
+3. Masuk dengan akun server lama, cocokkan saldo, lalu matikan aplikasi di server lama.
+
+- Tidak ikut: sesi WhatsApp (scan QR ulang) dan `.env`. Pakai `SESSION_SECRET` dan `APP_URL` yang sama supaya link warga lama tetap berlaku.
+- Pesan WA yang masih antre tidak dikirim dari server baru.
+- Bila server tujuan sudah berisi data rumah, data lamanya disimpan dulu di `storage/uploads/.pindah/sebelum-impor-*.perumbca` dengan password file yang sama.
+- Proxy di depan aplikasi bisa membatasi ukuran unggahan. Kalau file besar ditolak, impor lewat alamat LAN/Tailscale.
+
 ## Prinsip data
 
 - Buku kas append-only (trigger database). Koreksi = transaksi pembalik (Super Admin) atau pembatalan pembayaran.
