@@ -7,18 +7,19 @@
   <%- include('../partials/csrf') %>
   <input type="hidden" name="tahun" value="<%= tahun %>">
   <div class="card card-lg">
-    <div class="card-header border-bottom-0 d-flex justify-content-between align-items-center">
+    <div class="card-header border-bottom-0 py-2 d-flex justify-content-between align-items-center">
       <h5 class="mb-0">Centang iuran yang dibayar</h5>
-      <button type="button" class="btn btn-white btn-sm" id="pay-all"><i class="ti ti-checkbox me-1"></i>Centang semua</button>
+      <button type="button" class="btn btn-white btn-sm" id="pay-all" style="white-space:nowrap"><i class="ti ti-checkbox me-1"></i>Centang semua</button>
     </div>
-    <div class="table-responsive">
-      <table class="table text-nowrap mb-0 table-centered pay-grid">
+    <div class="row g-0">
+    <% [grid.slice(0, 6), grid.slice(6)].forEach(bagian => { %><div class="col-lg-6"><div class="table-responsive">
+      <table class="table text-nowrap mb-0 table-centered table-rapat pay-grid">
         <thead><tr><th>Bulan</th>
           <% jenis.forEach(j => { %><th><button type="button" class="btn btn-link btn-sm p-0 text-inherit fw-semibold" data-col="<%= j.kode %>" title="Centang semua bulan"><%= j.nama %></button></th><% }) %>
           <th></th></tr></thead>
         <tbody>
-        <% grid.forEach(g => { const adaBelum = jenis.some(j => g.sel[j.kode].st === 'BELUM'); %>
-          <tr><td class="fw-semibold"><%= u.periodeLabel(g.periode) %></td>
+        <% bagian.forEach(g => { const adaBelum = jenis.some(j => g.sel[j.kode].st === 'BELUM'); %>
+          <tr><td class="fw-semibold"><%= u.periodeLabel(g.periode).split(' ')[0] %></td>
             <% jenis.forEach(j => { const c = g.sel[j.kode]; %><td>
               <% if (c.st === 'BELUM' && can('pembayaran.input')) { %>
                 <label class="chk"><input type="checkbox" name="p" value="<%= g.periode %>|<%= j.kode %>" data-periode="<%= g.periode %>" data-kode="<%= j.kode %>" data-nominal="<%= c.nominal %>"><span><%= u.rupiah(c.nominal) %></span></label>
@@ -27,11 +28,12 @@
               <% } else if (c.st === 'BEBAS') { %><span class="cell cell-free">—</span>
               <% } else { %><%- u.badgeIuran('BELUM') %><% } %>
             </td><% }) %>
-            <td class="text-end"><% if (adaBelum) { %><button type="button" class="btn btn-white btn-sm" data-row="<%= g.periode %>">semua</button><% } %></td>
+            <td class="text-end"><% if (adaBelum) { %><button type="button" class="btn btn-white btn-sm" data-row="<%= g.periode %>" title="Centang semua iuran bulan ini">semua</button><% } %></td>
           </tr>
         <% }) %>
         </tbody>
       </table>
+    </div></div><% }) %>
     </div>
     <div class="action-bar">
       <div><div class="fs-4 fw-bold text-primary" id="pay-total">Rp0</div><div class="small text-secondary" id="pay-count">0 iuran dipilih</div></div>

@@ -99,3 +99,22 @@ summary::-webkit-details-marker { display: none; }
 .dm-baris > .ti { font-size: 1.25rem; line-height: 1; }
 .dm-baris > .form-check-input { flex: none; width: 1.25rem; height: 1.25rem; }
 .dm-pilih { cursor: pointer; }
+
+/* Centang iuran setahun: rapat, satu layar */
+.pay-grid.table-rapat > tbody > tr > td { height: 2.4rem; }
+@media (max-width: 575.98px) {
+  .pay-grid.table-rapat > :not(caption) > * > * { padding: .2rem .3rem; font-size: .8rem; }
+  .pay-grid.table-rapat > tbody > tr > td { height: 2.1rem; }
+  .pay-grid.table-rapat .cell, .pay-grid.table-rapat .chk span { min-width: 4.5rem; font-size: .75rem; }
+}
+.pay-grid .cell, .pay-grid .chk span { padding-top: .2rem; padding-bottom: .2rem; min-width: 5.25rem; white-space: nowrap; }
+.pay-grid .cell { grid-auto-flow: column; justify-content: center; }
+@media (max-width: 575.98px) {
+  #pay-form .card-header { padding-left: .75rem; padding-right: .75rem; }
+  #pay-form .card-header h5 { font-size: .95rem; }
+  #pay-form .action-bar { padding: .5rem .75rem; gap: .4rem; }
+  #pay-form .action-bar > div:first-child { display: flex; align-items: baseline; gap: .5rem; }
+  #pay-form .action-bar > div:last-child { width: 100%; }
+  #pay-form .action-bar input[name="catatan"] { flex: 1; min-width: 0; width: auto !important; }
+  #pay-form #pay-submit { width: 100%; padding-top: .4rem; padding-bottom: .4rem; }
+}
