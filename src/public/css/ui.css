@@ -137,3 +137,13 @@ summary::-webkit-details-marker { display: none; }
 .kol-username { max-width: 9rem; }
 .kol-nama { max-width: 10rem; }
 @media (max-width: 575.98px) { .kol-username { max-width: 5rem; } .kol-nama { max-width: 7.5rem; } }
+
+/* Buku kas ringkas */
+.tabel-kas { table-layout: fixed; }
+.tabel-kas .kol-tgl { width: 7rem; }
+.tabel-kas .kol-aksi { width: 3.6rem; }
+@media (max-width: 767.98px) {
+  .saring-kas { width: 100%; }
+  .saring-kas select { width: 100% !important; }
+  .saring-kas input { flex: 1; min-width: 0; width: auto !important; }
+}

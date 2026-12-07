@@ -387,6 +387,21 @@ test('akun rumah: rumah kosong tetap punya akun tapi tidak aktif, mengikuti stat
   await prisma.rumah.delete({ where: { id: rm.id } });
 });
 
+test('buku kas: satu pembayaran ke beberapa dana tampil satu baris, jumlah tetap benar', async () => {
+  const c = await superClient();
+  await iuran.generateTagihan('2091-01');
+  const out = await require('../src/modules/keuangan/bayarCepat').bayarPilihan(D.a1.id, [{ periode: '2091-01', kode: null }], { userId: D.bendahara.id, tanggal: new Date('2091-01-05T05:00:00Z') });
+  const isi = await prisma.ledgerEntry.findMany({ where: { sumberTipe: 'PEMBAYARAN', sumberId: out.pembayaran.id } });
+  assert.ok(isi.length > 1);
+  const url = '/admin/ledger?dari=2091-01&sampai=2091-01';
+  const h = (await c.req(url)).text;
+  assert.equal(h.split(`href="/admin/pembayaran/${out.pembayaran.id}"`).length - 1, 1);
+  assert.match(h, /Iuran A1/); assert.match(h, new RegExp(`${isi.length} dana`));
+  assert.ok(h.includes('Rp' + out.pembayaran.nominal.toLocaleString('id-ID')));
+  const satu = (await c.req(`${url}&dana=${isi[0].danaId}`)).text;
+  assert.ok(satu.includes('Rp' + isi[0].nominal.toLocaleString('id-ID'))); assert.doesNotMatch(satu, /\d dana</);
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');

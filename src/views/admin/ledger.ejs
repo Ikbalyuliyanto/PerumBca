@@ -1,46 +1,49 @@
 <%- include('../partials/head') %>
 <% const belum = dana.filter(d => !sudahSaldoAwal.has(d.id)); const adaAwal = dana.some(d => d.kode === 'SALDO_AWAL' && sudahSaldoAwal.has(d.id)); %>
-<%- include('../partials/page-header', { heading: 'Buku Kas', sub: 'Semua uang masuk dan keluar. Catatan tidak bisa diedit; kesalahan dikoreksi dengan entri pembalik.' }) %>
-  <% if (can('ledger.saldo_awal')) { %><div class="d-flex gap-2">
+<%- include('../partials/page-header', { heading: 'Buku Kas', sub: 'Semua uang masuk dan keluar. Kesalahan diperbaiki lewat koreksi, bukan dihapus.' }) %>
+  <% if (can('ledger.saldo_awal')) { %><div class="d-flex flex-wrap gap-2">
     <button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#modal-saldo"><i class="ti ti-flag me-1"></i>Deposit awal</button>
     <% if (dana.length > 1) { %><button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#modal-pindah"><i class="ti ti-arrows-exchange me-1"></i>Pindah dana</button><% } %>
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-manual"><i class="ti ti-plus me-1"></i>Catat uang lain</button>
   </div><% } %>
 </div>
 
-<div class="row row-cols-2 row-cols-lg-4 g-4 mb-6">
-  <% saldo.forEach(d => { %><div class="col"><%- include('../partials/stat', { icon: 'ti-building-bank', color: 'success', label: d.nama, value: u.rupiah(d.saldo) }) %></div><% }) %>
-  <div class="col"><%- include('../partials/stat', { icon: 'ti-moneybag', color: 'primary', label: 'Total kas', value: u.rupiah(saldo.reduce((s, d) => s + d.saldo, 0)) }) %></div>
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <div class="saldo-chip border-success"><i class="ti ti-moneybag text-success"></i><span>Total kas</span><b class="money"><%= u.rupiah(saldo.reduce((s, d) => s + d.saldo, 0)) %></b></div>
+  <% saldo.forEach(d => { %><div class="saldo-chip"><span class="text-secondary"><%= d.nama %></span><b class="money"><%= u.rupiah(d.saldo) %></b></div><% }) %>
 </div>
 
+<% const bisaKoreksi = (e) => user.isSuperAdmin && e.jenis !== 'PEMBALIK' && e.sumberTipe !== 'PEMBAYARAN';
+   const jml = (a) => entries.filter(e => e.arah === a).reduce((s, e) => s + e.nominal, 0); %>
 <div class="card card-lg">
-  <div class="card-header border-bottom-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div class="card-header border-bottom-0 py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h5 class="mb-0">Transaksi</h5>
-    <form method="get" class="d-flex flex-wrap gap-2">
-      <select name="dana" class="form-select form-select-sm" style="width:auto"><option value="">Semua dana</option><% dana.forEach(d => { %><option value="<%= d.id %>" <%= query.dana == d.id ? 'selected' : '' %>><%= d.nama %></option><% }) %></select>
-      <input type="month" name="dari" value="<%= query.dari || '' %>" class="form-control form-control-sm" style="width:auto" title="Dari bulan">
-      <input type="month" name="sampai" value="<%= query.sampai || '' %>" class="form-control form-control-sm" style="width:auto" title="Sampai bulan">
-      <button class="btn btn-white btn-sm">Tampilkan</button>
+    <form method="get" class="d-flex flex-wrap gap-2 saring-kas">
+      <select name="dana" class="form-select form-select-sm" style="width:auto" aria-label="Dana"><option value="">Semua dana</option><% dana.forEach(d => { %><option value="<%= d.id %>" <%= query.dana == d.id ? 'selected' : '' %>><%= d.nama %></option><% }) %></select>
+      <input type="month" name="dari" value="<%= query.dari || '' %>" class="form-control form-control-sm" style="width:auto" title="Dari bulan" aria-label="Dari bulan">
+      <input type="month" name="sampai" value="<%= query.sampai || '' %>" class="form-control form-control-sm" style="width:auto" title="Sampai bulan" aria-label="Sampai bulan">
+      <button class="btn btn-white btn-sm" title="Tampilkan" aria-label="Tampilkan"><i class="ti ti-search"></i></button>
     </form>
   </div>
-  <div class="table-responsive">
-    <table class="table mb-0 table-centered table-hover">
-      <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Dana</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th><% if (user.isSuperAdmin) { %><th></th><% } %></tr></thead>
-      <tbody>
-      <% entries.forEach(e => { %>
-        <tr>
-          <td class="text-nowrap"><%= u.tanggal(e.tanggal) %></td>
-          <td><div><%= e.keterangan %><% if (e.sumberTipe === 'PEMBAYARAN') { %> <a href="/admin/pembayaran/<%= e.sumberId %>"><i class="ti ti-external-link"></i></a><% } %></div><div class="small text-secondary"><%= u.JENIS_KAS[e.jenis] || e.jenis %></div></td>
-          <td class="text-nowrap"><%= e.dana.nama %></td>
-          <td class="text-end money text-success"><%= e.arah === 'MASUK' ? u.rupiah(e.nominal) : '' %></td>
-          <td class="text-end money text-danger"><%= e.arah === 'KELUAR' ? u.rupiah(e.nominal) : '' %></td>
-          <% if (user.isSuperAdmin) { %><td class="text-end"><% if (e.jenis !== 'PEMBALIK' && e.sumberTipe !== 'PEMBAYARAN') { %><button class="btn btn-link btn-sm text-danger" data-bs-toggle="modal" data-bs-target="#koreksi-<%= e.id %>">Koreksi</button><% } %></td><% } %>
-        </tr>
-      <% }) %>
-      <% if (!entries.length) { %><tr><td colspan="6" class="text-center text-secondary py-6">Belum ada transaksi.</td></tr><% } %>
-      </tbody>
-    </table>
-  </div>
+  <table class="table mb-0 table-centered table-hover table-rapat tabel-kas">
+    <thead><tr><th class="kol-tgl d-none d-md-table-cell">Tanggal</th><th>Keterangan</th><th class="d-none d-lg-table-cell" style="width:7rem">Jenis</th><th class="d-none d-md-table-cell" style="width:12rem">Dana</th><th class="text-end d-none d-md-table-cell" style="width:8rem">Masuk</th><th class="text-end d-none d-md-table-cell" style="width:8rem">Keluar</th><th class="text-end d-md-none" style="width:7.2rem">Jumlah</th><th class="kol-aksi"></th></tr></thead>
+    <tbody>
+    <% entries.forEach(e => { const m = e.arah === 'MASUK'; const namaDana = e.bagian.length > 1 ? e.bagian.length + ' dana' : e.dana.nama; const rinci = e.bagian.map(x => x.dana.nama + ' ' + u.rupiah(x.nominal)).join(', '); %>
+      <tr>
+        <td class="text-nowrap text-secondary d-none d-md-table-cell"><%= u.tanggal(e.tanggal) %></td>
+        <td class="text-truncate" title="<%= e.keterangan %>"><%= e.teks || e.keterangan %><div class="d-md-none small text-secondary text-truncate"><%= u.tanggal(e.tanggal) %> · <%= namaDana %></div></td>
+        <td class="d-none d-lg-table-cell text-secondary"><%= u.JENIS_KAS[e.jenis] || e.jenis %></td>
+        <td class="d-none d-md-table-cell text-truncate" <% if (e.bagian.length > 1) { %>data-bs-toggle="tooltip"<% } %> title="<%= rinci %>"><%= namaDana %></td>
+        <td class="text-end money text-success d-none d-md-table-cell"><%= m ? u.rupiah(e.nominal) : '' %></td>
+        <td class="text-end money text-danger d-none d-md-table-cell"><%= m ? '' : u.rupiah(e.nominal) %></td>
+        <td class="text-end money d-md-none text-<%= m ? 'success' : 'danger' %>"><%= (m ? '+' : '−') + u.rupiah(e.nominal) %></td>
+        <td class="text-end"><% if (e.sumberTipe === 'PEMBAYARAN' && can('pembayaran.lihat')) { %><a class="btn btn-white btn-sm btn-ikon" href="/admin/pembayaran/<%= e.sumberId %>" title="Lihat pembayaran" aria-label="Lihat pembayaran"><i class="ti ti-search"></i></a><% } else if (bisaKoreksi(e)) { %><button class="btn btn-white btn-sm btn-ikon" data-bs-toggle="modal" data-bs-target="#koreksi-<%= e.id %>" title="Koreksi" aria-label="Koreksi"><i class="ti ti-pencil"></i></button><% } %></td>
+      </tr>
+    <% }) %>
+    <% if (!entries.length) { %><tr><td colspan="8" class="text-center text-secondary py-6">Belum ada transaksi.</td></tr><% } %>
+    </tbody>
+  </table>
+  <% if (entries.length) { %><div class="d-flex flex-wrap justify-content-end gap-4 px-3 py-2 border-top small"><% if (terpotong) { %><span class="text-secondary me-auto">Hanya transaksi terbaru. Pilih bulan untuk melihat yang lebih lama.</span><% } %><span>Masuk <b class="money text-success"><%= u.rupiah(jml('MASUK')) %></b></span><span>Keluar <b class="money text-danger"><%= u.rupiah(jml('KELUAR')) %></b></span></div><% } %>
 </div>
 
 <% if (user.isSuperAdmin) { entries.forEach(e => { if (e.jenis !== 'PEMBALIK' && e.sumberTipe !== 'PEMBAYARAN') { %>

@@ -106,17 +106,35 @@ function ledgerWhere(q) {
   return { where, dari, sampai };
 }
 
+const BATAS_KAS = 500;
 r.get('/ledger', requirePerm('ledger.lihat'), async (req, res) => {
   const { where } = ledgerWhere(req.query);
   const [saldo, entries, dana, adaSaldoAwal] = await Promise.all([
     ledger.saldoDana(),
-    prisma.ledgerEntry.findMany({ where, include: { dana: true }, orderBy: [{ tanggal: 'desc' }, { id: 'desc' }], take: 500 }),
+    prisma.ledgerEntry.findMany({ where, include: { dana: true }, orderBy: [{ tanggal: 'desc' }, { id: 'desc' }], take: BATAS_KAS }),
     prisma.dana.findMany({ orderBy: { id: 'asc' } }),
     prisma.ledgerEntry.findMany({ where: { jenis: 'SALDO_AWAL' }, select: { danaId: true } }),
   ]);
+  // Satu pembayaran iuran terpecah ke beberapa dana: tampilkan sebagai satu baris.
+  const baris = [], perBayar = new Map();
+  for (const e of entries) {
+    const kunci = ['IURAN', 'PEMBALIK'].includes(e.jenis) && e.sumberTipe === 'PEMBAYARAN' ? `${e.sumberId}|${e.jenis}|${e.arah}` : null;
+    const g = kunci && perBayar.get(kunci);
+    if (g) { g.nominal += e.nominal; g.bagian.push(e); continue; }
+    const b = { ...e, bagian: [e] };
+    if (kunci) perBayar.set(kunci, b);
+    baris.push(b);
+  }
+  if (entries.length === BATAS_KAS) baris.pop(); // baris terakhir bisa terpotong batas
+  const bayar = new Map((await prisma.pembayaran.findMany({ where: { id: { in: [...perBayar.values()].map((b) => b.sumberId) } }, select: { id: true, nomor: true, metode: true, rumah: { select: { kode: true, penghunian: { where: { selesai: null }, take: 1, orderBy: { mulai: 'desc' }, select: { nama: true } } } } } })).map((p) => [p.id, p]));
+  for (const b of baris) if (b.sumberTipe === 'PENGELUARAN') b.teks = String(b.keterangan || '').replace(/^PGL[^ ]* /, ''); // nomor cukup di judul sel
+  for (const b of perBayar.values()) {
+    const p = bayar.get(b.sumberId);
+    if (p) b.teks = `${b.jenis === 'PEMBALIK' ? 'Batal iuran' : 'Iuran'} ${p.rumah.kode}${p.rumah.penghunian[0] ? ' ' + p.rumah.penghunian[0].nama : ''}`;
+  }
   // Dana nonaktif disembunyikan, kecuali masih ada saldonya.
   const tampil = new Set(saldo.filter((d) => d.aktif || d.saldo).map((d) => d.id));
-  res.render('admin/ledger', { title: 'Buku kas', saldo: saldo.filter((d) => tampil.has(d.id)), entries, dana: dana.filter((d) => tampil.has(d.id)), sudahSaldoAwal: new Set(adaSaldoAwal.map((x) => x.danaId)) });
+  res.render('admin/ledger', { title: 'Buku kas', saldo: saldo.filter((d) => tampil.has(d.id)), entries: baris, terpotong: entries.length === BATAS_KAS, dana: dana.filter((d) => tampil.has(d.id)), sudahSaldoAwal: new Set(adaSaldoAwal.map((x) => x.danaId)) });
 });
 
 r.post('/ledger/saldo-awal', requirePerm('ledger.saldo_awal'), async (req, res) => {
