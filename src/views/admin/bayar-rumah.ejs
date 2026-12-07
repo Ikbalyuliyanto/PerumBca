@@ -6,13 +6,12 @@
 <form method="post" id="pay-form" data-confirm="Simpan pembayaran iuran yang dicentang?">
   <%- include('../partials/csrf') %>
   <input type="hidden" name="tahun" value="<%= tahun %>">
-  <div class="card card-lg">
-    <div class="card-header border-bottom-0 py-2 d-flex justify-content-between align-items-center">
+    <div class="d-flex justify-content-between align-items-center mb-3">
       <h5 class="mb-0">Centang iuran yang dibayar</h5>
       <button type="button" class="btn btn-white btn-sm" id="pay-all" style="white-space:nowrap"><i class="ti ti-checkbox me-1"></i>Centang semua</button>
     </div>
-    <div class="row g-0">
-    <% [grid.slice(0, 6), grid.slice(6)].forEach(bagian => { %><div class="col-lg-6"><div class="table-responsive">
+    <div class="row g-4">
+    <% [['Januari – Juni', grid.slice(0, 6)], ['Juli – Desember', grid.slice(6)]].forEach(([judul, bagian]) => { %><div class="col-lg-6"><div class="card card-lg overflow-hidden"><div class="px-3 py-2 fw-semibold"><%= judul %></div><div class="table-responsive">
       <table class="table text-nowrap mb-0 table-centered table-rapat pay-grid">
         <thead><tr><th>Bulan</th>
           <% jenis.forEach(j => { %><th><button type="button" class="btn btn-link btn-sm p-0 text-inherit fw-semibold" data-col="<%= j.kode %>" title="Centang semua bulan"><%= j.nama %></button></th><% }) %>
@@ -33,9 +32,9 @@
         <% }) %>
         </tbody>
       </table>
-    </div></div><% }) %>
+    </div></div></div><% }) %>
     </div>
-    <div class="action-bar">
+    <div class="action-bar border rounded-3 mt-4">
       <div><div class="fs-4 fw-bold text-primary" id="pay-total">Rp0</div><div class="small text-secondary" id="pay-count">0 iuran dipilih</div></div>
       <div class="d-flex gap-2 align-items-center flex-wrap">
         <input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0, 10) %>" style="width:auto">
@@ -43,7 +42,6 @@
         <button class="btn btn-primary" id="pay-submit" disabled><i class="ti ti-device-floppy me-1"></i>Simpan pembayaran</button>
       </div>
     </div>
-  </div>
 </form>
 <p class="small text-secondary mt-3"><span class="cell cell-sheet py-0">Sheet</span> = tercatat lunas di sheet 2026 (sebelum sistem). — = tidak wajib (rumah kosong / tidak ditempati).</p>
 <%- include('../partials/foot') %>

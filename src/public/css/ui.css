@@ -110,8 +110,6 @@ summary::-webkit-details-marker { display: none; }
 .pay-grid .cell, .pay-grid .chk span { padding-top: .2rem; padding-bottom: .2rem; min-width: 5.25rem; white-space: nowrap; }
 .pay-grid .cell { grid-auto-flow: column; justify-content: center; }
 @media (max-width: 575.98px) {
-  #pay-form .card-header { padding-left: .75rem; padding-right: .75rem; }
-  #pay-form .card-header h5 { font-size: .95rem; }
   #pay-form .action-bar { padding: .5rem .75rem; gap: .4rem; }
   #pay-form .action-bar > div:first-child { display: flex; align-items: baseline; gap: .5rem; }
   #pay-form .action-bar > div:last-child { width: 100%; }
