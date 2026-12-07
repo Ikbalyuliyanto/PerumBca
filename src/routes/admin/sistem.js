@@ -6,6 +6,8 @@ const prisma = require('../../lib/prisma');
 const password = require('../../lib/password');
 const settings = require('../../lib/settings');
 const { AppError, normWa } = require('../../lib/util');
+const { cekBolehKelola } = require('../../lib/izin');
+const { MENU, rapikanIzin } = require('../../config/menu');
 const { audit } = require('../../lib/audit');
 const { requirePerm, requireSuperAdmin } = require('../../middleware/auth');
 const wa = require('../../modules/wa/service');
@@ -37,6 +39,7 @@ r.post('/users', requirePerm('user.kelola'), async (req, res) => {
   const b = userSchema.parse(req.body);
   if (!password.validateStrength(b.password)) throw new AppError('Password minimal 6 karakter.');
   const roleIds = rolesDariForm(req.body);
+  await cekBolehKelola(req, { roleIds });
   const u = await prisma.user.create({
     data: {
       username: b.username, nama: b.nama, noWa: normWa(b.noWa), passwordHash: await password.hash(b.password),
@@ -62,6 +65,7 @@ r.post('/users/:id', requirePerm('user.kelola'), async (req, res) => {
     data.passwordHash = await password.hash(b.password);
   }
   const roleIds = rolesDariForm(req.body);
+  await cekBolehKelola(req, { userId: uid, roleIds });
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: uid }, data });
     if (!target.isSuperAdmin) {
@@ -78,32 +82,56 @@ r.post('/users/:id', requirePerm('user.kelola'), async (req, res) => {
   res.redirect('/admin/users');
 });
 
-// ── Role & permission (Super Admin) ──
+// ── Jabatan (role) & menu yang boleh dibuka (Super Admin) ──
+// Role WARGA tidak ditampilkan: dipakai semua akun warga, jadi tidak boleh diberi menu pengurus.
+const jabatanOr404 = async (req) => {
+  const role = await prisma.role.findUnique({ where: { id: Number(req.params.id) || 0 }, include: { _count: { select: { users: true } } } });
+  if (!role || role.kode === 'WARGA') throw new AppError('Jabatan tidak ditemukan.', 404);
+  return role;
+};
+const namaJabatan = async (v, kecuali = 0) => {
+  const nama = z.string().trim().min(2, 'Nama jabatan minimal 2 huruf').max(60).parse(v);
+  if (await prisma.role.findFirst({ where: { id: { not: kecuali }, nama: { equals: nama, mode: 'insensitive' } } })) throw new AppError(`Jabatan ${nama} sudah ada.`);
+  return nama;
+};
+
 r.get('/roles', requireSuperAdmin, async (req, res) => {
-  const [roles, perms] = await Promise.all([
-    prisma.role.findMany({ orderBy: { id: 'asc' }, include: { permissions: true } }),
-    prisma.permission.findMany({ orderBy: [{ grup: 'asc' }, { kode: 'asc' }] }),
-  ]);
-  res.render('admin/roles', { title: 'Role & hak akses', roles, perms });
+  const roles = await prisma.role.findMany({ where: { kode: { not: 'WARGA' } }, orderBy: { id: 'asc' }, include: { permissions: true, _count: { select: { users: true } }, users: { include: { user: { select: { nama: true } } } } } });
+  res.render('admin/roles', { title: 'Jabatan & Hak Akses', roles, pilih: roles.find((x) => x.id === Number(req.query.id)) || roles[0] || null, menu: MENU.filter((m) => m.izin !== '*super') });
 });
 
 r.post('/roles', requireSuperAdmin, async (req, res) => {
-  const roles = await prisma.role.findMany();
-  const valid = new Set((await prisma.permission.findMany()).map((p) => p.kode));
-  await prisma.$transaction(async (tx) => {
-    for (const role of roles) {
-      const chosen = [].concat(req.body[`r${role.id}`] || []).filter((p) => valid.has(p));
-      await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
-      if (chosen.length) await tx.rolePermission.createMany({ data: chosen.map((permissionKode) => ({ roleId: role.id, permissionKode })) });
-    }
-    if (req.body.newKode) {
-      const kode = String(req.body.newKode).trim().toUpperCase();
-      if (!/^[A-Z_]{3,30}$/.test(kode)) throw new AppError('Kode role tidak valid.');
-      await tx.role.create({ data: { kode, nama: String(req.body.newNama || kode).slice(0, 60) } });
-    }
-  });
-  await audit(req, 'ROLE_UBAH', 'Role', null, req.body);
-  req.flash('success', 'Hak akses disimpan.');
+  const nama = await namaJabatan(req.body.nama);
+  const dari = req.body.salin ? await prisma.rolePermission.findMany({ where: { roleId: Number(req.body.salin), role: { kode: { not: 'WARGA' } } } }) : [];
+  const izin = rapikanIzin(dari.map((x) => x.permissionKode));
+  const kode = `${nama.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 20)}_${Date.now().toString(36).toUpperCase()}`;
+  const role = await prisma.role.create({ data: { kode, nama, permissions: { create: izin.map((permissionKode) => ({ permissionKode })) } } });
+  await audit(req, 'JABATAN_BARU', 'Role', role.id, { nama, izin });
+  req.flash('success', `Jabatan ${nama} ditambahkan. Tentukan menu yang boleh dibuka.`);
+  res.redirect(`/admin/roles?id=${role.id}`);
+});
+
+r.post('/roles/:id', requireSuperAdmin, async (req, res) => {
+  const role = await jabatanOr404(req);
+  const nama = await namaJabatan(req.body.nama, role.id);
+  const izin = rapikanIzin([].concat(req.body.izin || []).map(String));
+  await prisma.$transaction([
+    prisma.role.update({ where: { id: role.id }, data: { nama } }),
+    prisma.rolePermission.deleteMany({ where: { roleId: role.id } }),
+    prisma.rolePermission.createMany({ data: izin.map((permissionKode) => ({ roleId: role.id, permissionKode })) }),
+  ]);
+  await audit(req, 'JABATAN_UBAH', 'Role', role.id, { nama, izin });
+  req.flash('success', `Hak akses ${nama} disimpan dan langsung berlaku.`);
+  res.redirect(`/admin/roles?id=${role.id}`);
+});
+
+r.post('/roles/:id/hapus', requireSuperAdmin, async (req, res) => {
+  const role = await jabatanOr404(req);
+  if (role.sistem) throw new AppError('Jabatan bawaan tidak bisa dihapus. Hilangkan saja semua centang menunya.');
+  if (role._count.users) throw new AppError('Jabatan ini masih dipakai. Pindahkan dulu orangnya ke jabatan lain.');
+  await prisma.role.delete({ where: { id: role.id } });
+  await audit(req, 'JABATAN_HAPUS', 'Role', role.id, { nama: role.nama });
+  req.flash('success', `Jabatan ${role.nama} dihapus.`);
   res.redirect('/admin/roles');
 });
 
@@ -171,12 +199,12 @@ r.post('/wa/:id/:aksi', requirePerm('wa.kelola'), async (req, res) => {
 });
 
 // ── Pengaturan (Super Admin) ──
-r.get('/pengaturan', requireSuperAdmin, async (req, res) => {
+r.get('/pengaturan', requirePerm('pengaturan.kelola'), async (req, res) => {
   res.render('admin/pengaturan', { title: 'Pengaturan', s: await settings.all(), keys: Object.keys(settings.DEFAULTS).filter((k) => k !== 'bayar_ceklis') });
 });
 
 // Tombol aktif/nonaktif fitur bayar berdasarkan ceklis di halaman Bayar Iuran.
-r.post('/pengaturan/bayar-ceklis', requireSuperAdmin, async (req, res) => {
+r.post('/pengaturan/bayar-ceklis', requirePerm('pengaturan.kelola'), async (req, res) => {
   const aktif = req.body.aktif === 'true';
   await settings.set('bayar_ceklis', String(aktif));
   await audit(req, 'PENGATURAN_UBAH', 'Pengaturan', null, { bayar_ceklis: String(aktif) });
@@ -184,7 +212,7 @@ r.post('/pengaturan/bayar-ceklis', requireSuperAdmin, async (req, res) => {
   res.redirect('/admin/pengaturan');
 });
 
-r.post('/pengaturan', requireSuperAdmin, async (req, res) => {
+r.post('/pengaturan', requirePerm('pengaturan.kelola'), async (req, res) => {
   const changed = {};
   for (const k of Object.keys(settings.DEFAULTS)) {
     if (req.body[k] === undefined) continue;

@@ -304,6 +304,54 @@ test('data terpakai tidak terhapus permanen: dana, tagihan dibebaskan, jadwal ro
   assert.equal(await prisma.rondaJadwal.findUnique({ where: { id: j.id } }), null);
 });
 
+test('jabatan: hanya menu yang diizinkan yang tampil & bisa dibuka, langsung berlaku', async () => {
+  const { MENU } = require('../src/config/menu');
+  const c = await superClient();
+  const tok = await c.csrf('/admin/roles');
+  const post = (u, form) => c.req(u, { method: 'POST', form });
+  const buat = await post('/admin/roles', { _csrf: tok, nama: 'Seksi Uji', salin: '' });
+  const id = Number(buat.location.split('=')[1]);
+  const simpan = (...izin) => post(`/admin/roles/${id}`, [['_csrf', tok], ['nama', 'Seksi Uji'], ...izin.map((k) => ['izin', k])]);
+  // Aksi tanpa menunya & izin palsu dibuang.
+  await simpan('pengeluaran.lihat', 'pengeluaran.ajukan', 'ledger.saldo_awal', '*super', 'ngawur');
+  assert.deepEqual((await prisma.rolePermission.findMany({ where: { roleId: id } })).map((x) => x.permissionKode).sort(), ['pengeluaran.ajukan', 'pengeluaran.lihat']);
+  await post('/admin/users', { _csrf: tok, username: 'ujijabatan', nama: 'Uji Jabatan', password: 'rahasia-uji-1', roles: String(id) });
+  const j = new Client();
+  await j.login('ujijabatan', 'rahasia-uji-1');
+  assert.equal((await j.req('/admin')).location, '/admin/pengeluaran', 'tanpa Dashboard → menu pertamanya');
+  // Tiap menu: hanya bisa dibuka & tampil bila izinnya ada, satu per satu.
+  for (const m of MENU) {
+    if (m.izin !== '*super') await simpan(m.izin);
+    const boleh = MENU.filter((x) => x.izin === m.izin && x.izin !== '*super').map((x) => x.href);
+    for (const x of MENU) {
+      const r = await j.req(x.href);
+      if (boleh.includes(x.href)) {
+        assert.equal(r.status, 200, `${m.izin} harus bisa buka ${x.href}`);
+        const tampil = [...new Set([...r.text.matchAll(/class="nav-link [^"]*" href="(\/admin[^"?]*)"/g)].map((y) => y[1]))];
+        assert.deepEqual(tampil, boleh, `menu tampil untuk ${m.izin}`);
+      } else if (x.href === '/admin') assert.notEqual(r.status, 200);
+      else if (m.izin !== '*super') assert.equal(r.status, 403, `${m.izin} tidak boleh buka ${x.href}`);
+    }
+  }
+  // Pengelola akun tidak bisa menaikkan izinnya sendiri, atau mengambil alih akun yang lebih tinggi.
+  await simpan('user.kelola', 'akunwarga.kelola');
+  const jt = await j.csrf('/admin/users');
+  const me = await prisma.user.findUnique({ where: { username: 'ujijabatan' } });
+  const bend = await prisma.role.findUnique({ where: { kode: 'BENDAHARA' } });
+  await j.req(`/admin/users/${me.id}`, { method: 'POST', form: { _csrf: jt, nama: 'Uji Jabatan', aktif: 'on', roles: String(bend.id) } });
+  assert.deepEqual((await prisma.userRole.findMany({ where: { userId: me.id } })).map((x) => x.roleId), [id]);
+  const sblm = await prisma.user.findUnique({ where: { id: D.bendahara.id } });
+  await j.req(`/admin/users/${D.bendahara.id}`, { method: 'POST', form: { _csrf: jt, nama: 'Diambil', password: 'password-baru-1', aktif: 'on' } });
+  assert.equal((await prisma.user.findUnique({ where: { id: D.bendahara.id } })).passwordHash, sblm.passwordHash);
+  assert.equal((await j.req('/admin/pindah-data')).status, 403);
+  // Jabatan terpakai tidak bisa dihapus; yang kosong bisa.
+  await post(`/admin/roles/${id}/hapus`, { _csrf: tok });
+  assert.ok(await prisma.role.findUnique({ where: { id } }));
+  await prisma.user.delete({ where: { id: me.id } });
+  await post(`/admin/roles/${id}/hapus`, { _csrf: tok });
+  assert.equal(await prisma.role.findUnique({ where: { id } }), null);
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');

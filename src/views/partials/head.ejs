@@ -17,33 +17,7 @@
 </head>
 <% const staffNav = locals.user && locals.isStaff;
    const isOn = (href) => href === '/admin' ? (path === '/admin' || path === '/admin/') : path.startsWith(href);
-   const menu = [
-    [null, 'Menu'],
-    ['dashboard.lihat', '/admin', 'ti-layout-dashboard', 'Dashboard'],
-    ['pembayaran.input', '/admin/bayar', 'ti-cash', 'Bayar Iuran'],
-    ['rumah.lihat', '/admin/rumah', 'ti-users', 'Data Warga'],
-    ['kebijakan.lihat', '/admin/jenis-iuran', 'ti-tags', 'Jenis Iuran'],
-    ['ronda.lihat|ronda.kelola', '/admin/ronda', 'ti-calendar-event', 'Jadwal Ronda'],
-    [null, 'Keuangan'],
-    ['pengeluaran.lihat', '/admin/pengeluaran', 'ti-wallet', 'Pengeluaran'],
-    ['ledger.lihat', '/admin/ledger', 'ti-notebook', 'Buku Kas'],
-    ['laporan.lihat', '/admin/laporan', 'ti-chart-bar', 'Laporan'],
-    [null, 'Lainnya'],
-    ['pembayaran.lihat', '/admin/pembayaran', 'ti-receipt', 'Riwayat Bayar'],
-    ['tagihan.lihat', '/admin/tagihan', 'ti-file-invoice', 'Tagihan'],
-    ['pengajuan.putuskan', '/admin/pengajuan', 'ti-inbox', 'Pengajuan Warga'],
-    ['impor.kelola', '/admin/impor', 'ti-upload', 'Impor & Verifikasi'],
-    ['wa.kelola', '/admin/wa', 'ti-brand-whatsapp', 'WhatsApp'],
-    ['user.kelola', '/admin/akun-warga', 'ti-key', 'Akun Warga'],
-    ['user.kelola', '/admin/users', 'ti-user-cog', 'Akun'],
-    ['*super', '/admin/roles', 'ti-shield-lock', 'Hak Akses'],
-    ['*super', '/admin/pengaturan', 'ti-settings', 'Pengaturan'],
-    ['audit.lihat', '/admin/audit', 'ti-history', 'Audit Log'],
-  ];
-   const navItems = () => menu.filter(m => {
-     if (m[0] === null) return true;
-     return m[0] === '*super' ? user.isSuperAdmin : m[0].split('|').some(can);
-   }); %>
+   let grupNav = null; %>
 <body>
 <% if (staffNav) { %>
 <div>
@@ -56,11 +30,11 @@
       </a>
     </div>
     <ul class="navbar-nav flex-column">
-      <% navItems().forEach(m => { if (m[0] === null) { %>
-        <li class="nav-item"><div class="nav-heading"><%= m[1] %></div><hr class="mx-5 nav-line mb-1"></li>
-      <% } else { %>
-        <li class="nav-item"><a class="nav-link <%= isOn(m[1]) ? 'active' : '' %>" href="<%= m[1] %>"><span class="nav-icon"><i class="ti <%= m[2] %> fs-4"></i></span> <span class="text"><%= m[3] %></span></a></li>
-      <% } }) %>
+      <% menuAdmin.forEach(m => { if (m.grup !== grupNav) { grupNav = m.grup; %>
+        <li class="nav-item"><div class="nav-heading"><%= m.grup %></div><hr class="mx-5 nav-line mb-1"></li>
+      <% } %>
+        <li class="nav-item"><a class="nav-link <%= isOn(m.href) ? 'active' : '' %>" href="<%= m.href %>"><span class="nav-icon"><i class="ti <%= m.ikon %> fs-4"></i></span> <span class="text"><%= m.nama %></span></a></li>
+      <% }) %>
     </ul>
   </div>
 

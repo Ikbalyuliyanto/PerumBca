@@ -1,6 +1,7 @@
 'use strict';
 const prisma = require('../lib/prisma');
 const { AppError } = require('../lib/util');
+const { menuUntuk } = require('../config/menu');
 
 /** Muat user + permission dari sesi ke req.user / res.locals. */
 exports.loadUser = async (req, res, next) => {
@@ -21,6 +22,7 @@ exports.loadUser = async (req, res, next) => {
   req.can = (p) => user.isSuperAdmin || perms.has(p);
   res.locals.user = req.user;
   res.locals.can = req.can;
+  res.locals.menuAdmin = menuUntuk(req.user);
   res.locals.isStaff = exports.isStaff(req.user);
   next();
 };

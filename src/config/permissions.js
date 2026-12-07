@@ -25,6 +25,7 @@ const PERMISSIONS = [
   ['ronda.lihat', 'Lihat jadwal ronda', 'Ronda'],
   ['ronda.kelola', 'Buat, acak & simpan jadwal ronda', 'Ronda'],
   ['wa.kelola', 'Kelola notifikasi WhatsApp', 'Sistem'],
+  ['akunwarga.kelola', 'Kelola akun warga', 'Sistem'],
   ['user.kelola', 'Kelola akun pengguna', 'Sistem'],
   ['audit.lihat', 'Lihat audit log', 'Sistem'],
   ['pengaturan.kelola', 'Kelola pengaturan sistem', 'Sistem'],

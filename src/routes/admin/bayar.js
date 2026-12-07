@@ -16,7 +16,7 @@ const r = express.Router();
 const tgl = (v) => (v ? new Date(`${v}T12:00:00+07:00`) : undefined);
 
 // ── Daftar bayar per bulan ──
-r.get('/bayar', requirePerm('pembayaran.input', 'tagihan.lihat'), async (req, res) => {
+r.get('/bayar', requirePerm('pembayaran.input'), async (req, res) => {
   const periode = isPeriode(req.query.periode) ? req.query.periode : periodeNow();
   const q = String(req.query.q || '').trim().toLowerCase();
   const filter = req.query.f || '';
@@ -50,7 +50,7 @@ r.post('/bayar/semua', requirePerm('pembayaran.input'), async (req, res) => {
 });
 
 // ── Bayar pilihan per rumah (centang bulan × jenis) ──
-r.get('/bayar/:id', requirePerm('pembayaran.input', 'tagihan.lihat'), async (req, res) => {
+r.get('/bayar/:id', requirePerm('pembayaran.input'), async (req, res) => {
   const rumah = await prisma.rumah.findUnique({ where: { id: Number(req.params.id) || 0 }, include: { penghunian: { where: { selesai: null }, take: 1 } } });
   if (!rumah) throw new AppError('Rumah tidak ditemukan', 404);
   const tahun = Number(req.query.tahun) || Number(periodeNow().slice(0, 4));

@@ -4,12 +4,11 @@
 require('dotenv').config({ quiet: true });
 const prisma = require('../src/lib/prisma');
 const password = require('../src/lib/password');
-const { PERMISSIONS, ROLES } = require('../src/config/permissions');
+const { sinkronIzin } = require('../src/lib/izin');
+const { ROLES } = require('../src/config/permissions');
 
 async function main() {
-  for (const [kode, nama, grup] of PERMISSIONS) {
-    await prisma.permission.upsert({ where: { kode }, update: { nama, grup }, create: { kode, nama, grup } });
-  }
+  await sinkronIzin();
   for (const [kode, def] of Object.entries(ROLES)) {
     const existing = await prisma.role.findUnique({ where: { kode } });
     if (existing) continue; // jangan timpa pemetaan yang sudah diubah Super Admin

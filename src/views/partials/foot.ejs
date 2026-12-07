@@ -12,23 +12,9 @@
   </div>
   <div class="offcanvas-body p-0">
     <ul class="navbar-nav flex-column">
-      <% const isOn2 = (href) => href === '/admin' ? (path === '/admin' || path === '/admin/') : path.startsWith(href);
-         const items = [
-          ['dashboard.lihat', '/admin', 'ti-layout-dashboard', 'Dashboard'],
-          ['pembayaran.input', '/admin/bayar', 'ti-cash', 'Bayar Iuran'],
-          ['rumah.lihat', '/admin/rumah', 'ti-users', 'Data Warga'],
-          ['kebijakan.lihat', '/admin/jenis-iuran', 'ti-tags', 'Jenis Iuran'],
-          ['pengeluaran.lihat', '/admin/pengeluaran', 'ti-wallet', 'Pengeluaran'],
-          ['ledger.lihat', '/admin/ledger', 'ti-notebook', 'Buku Kas'],
-          ['laporan.lihat', '/admin/laporan', 'ti-chart-bar', 'Laporan'],
-          ['pembayaran.lihat', '/admin/pembayaran', 'ti-receipt', 'Riwayat Bayar'],
-          ['impor.kelola', '/admin/impor', 'ti-upload', 'Impor & Verifikasi'],
-          ['wa.kelola', '/admin/wa', 'ti-brand-whatsapp', 'WhatsApp'],
-          ['user.kelola', '/admin/users', 'ti-user-cog', 'Akun'],
-          ['*super', '/admin/pengaturan', 'ti-settings', 'Pengaturan'],
-         ]; %>
-      <% items.forEach(m => { if (m[0] === '*super' ? !user.isSuperAdmin : !can(m[0])) return; %>
-        <li class="nav-item"><a class="nav-link <%= isOn2(m[1]) ? 'active' : '' %>" href="<%= m[1] %>"><span class="nav-icon"><i class="ti <%= m[2] %> fs-4"></i></span> <span class="text"><%= m[3] %></span></a></li>
+      <% const isOn2 = (href) => href === '/admin' ? (path === '/admin' || path === '/admin/') : path.startsWith(href); %>
+      <% menuAdmin.forEach(m => { %>
+        <li class="nav-item"><a class="nav-link <%= isOn2(m.href) ? 'active' : '' %>" href="<%= m.href %>"><span class="nav-icon"><i class="ti <%= m.ikon %> fs-4"></i></span> <span class="text"><%= m.nama %></span></a></li>
       <% }) %>
     </ul>
   </div>

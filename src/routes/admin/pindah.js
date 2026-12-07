@@ -6,6 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const { z } = require('zod');
 const { AppError } = require('../../lib/util');
+const { sinkronIzin } = require('../../lib/izin');
 const { audit } = require('../../lib/audit');
 const { requireSuperAdmin } = require('../../middleware/auth');
 const { verifyCsrf } = require('../../middleware/csrf');
@@ -39,6 +40,7 @@ r.post('/pindah-data/impor', requireSuperAdmin, unggah.single('file'), (req, res
     if (!req.file) throw new AppError('Pilih file ekspor dulu.');
     if (String(req.body.yakin || '').trim().toUpperCase() !== 'GANTI') throw new AppError('Ketik GANTI untuk melanjutkan.');
     hasil = await pindah.impor(req.file.path, sandi(req.body.sandi));
+    await sinkronIzin(); // file dari versi lama bisa belum punya izin menu terbaru
   } finally { if (req.file) await hapus(req.file.path); }
   console.log(`[pindah] impor selesai: ${hasil.tabel.Rumah || 0} rumah, ${hasil.file} file`);
   // Akun ikut berganti, jadi semua sesi (termasuk yang ini) diakhiri.

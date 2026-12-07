@@ -31,7 +31,7 @@ async function noWaAnggota(a) {
 }
 
 // ── Daftar jadwal ──
-r.get('/ronda', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => {
+r.get('/ronda', requirePerm('ronda.lihat'), async (req, res) => {
   await ronda.sinkronNama();
   const [list, nAnggota, menunggu] = await Promise.all([
     prisma.rondaJadwal.findMany({ orderBy: { mulai: 'desc' }, include: { _count: { select: { shift: true, regu: true } } } }),
@@ -42,7 +42,7 @@ r.get('/ronda', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => 
 });
 
 // ── Anggota ronda ──
-r.get('/ronda/anggota', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => {
+r.get('/ronda/anggota', requirePerm('ronda.lihat'), async (req, res) => {
   await ronda.sinkronNama();
   const [list, rumah] = await Promise.all([
     prisma.rondaAnggota.findMany({ orderBy: [{ aktif: 'desc' }, { nama: 'asc' }], include: { rumah: true } }),
@@ -105,7 +105,7 @@ r.post('/ronda/baru', requirePerm('ronda.kelola'), async (req, res) => {
 });
 
 // ── Detail jadwal ──
-r.get('/ronda/:id', requirePerm('ronda.lihat', 'ronda.kelola'), async (req, res) => {
+r.get('/ronda/:id', requirePerm('ronda.lihat'), async (req, res) => {
   const j = await ronda.detail(id(req.params.id));
   if (!j) throw new AppError('Jadwal tidak ditemukan', 404);
   const tukar = await prisma.rondaTukar.findMany({

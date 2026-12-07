@@ -4,12 +4,14 @@ const prisma = require('../../lib/prisma');
 const { periodeNow } = require('../../lib/util');
 const { requireLogin, requirePerm, isStaff } = require('../../middleware/auth');
 const { AppError } = require('../../lib/util');
+const { menuUntuk } = require('../../config/menu');
 const ledger = require('../../modules/keuangan/ledger');
 
 const r = express.Router();
 r.use(requireLogin, (req, res, next) => (isStaff(req.user) ? next() : next(new AppError('Khusus pengurus.', 403))));
 
-r.get('/', requirePerm('dashboard.lihat'), async (req, res) => {
+// Jabatan tanpa Dashboard langsung dibawa ke menu pertamanya.
+r.get('/', (req, res, next) => { const m = menuUntuk(req.user)[0]; return m && m.href !== '/admin' ? res.redirect(m.href) : next(); }, requirePerm('dashboard.lihat'), async (req, res) => {
   const periode = periodeNow();
   const awalBulan = new Date(`${periode}-01T00:00:00+07:00`);
   const kondisiRows = await prisma.$queryRaw`

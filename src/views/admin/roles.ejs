@@ -1,22 +1,44 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'Hak Akses', sub: 'Atur apa yang boleh dilakukan tiap role. Super Admin selalu punya semua izin.' }) %>
+<%- include('../partials/page-header', { heading: 'Jabatan & Hak Akses', sub: 'Pilih jabatan, lalu tentukan menu yang boleh dibuka. Menu yang tidak dicentang tidak tampil dan tidak bisa dibuka.' }) %>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#m-jabatan"><i class="ti ti-plus me-1"></i>Tambah jabatan</button>
 </div>
-<form method="post" action="/admin/roles" class="card card-lg">
-  <%- include('../partials/csrf') %>
-  <div class="table-responsive">
-    <table class="table mb-0 table-centered">
-      <thead><tr><th>Izin</th><% roles.forEach(r => { %><th class="text-center"><%= r.nama %></th><% }) %></tr></thead>
-      <tbody>
-      <% let grup = ''; perms.forEach(p => { %>
-        <% if (p.grup !== grup) { grup = p.grup; %><tr><td colspan="<%= roles.length + 1 %>" class="fw-semibold text-secondary small text-uppercase pt-5"><%= grup %></td></tr><% } %>
-        <tr><td><%= p.nama %></td><% roles.forEach(r => { %><td class="text-center"><input class="form-check-input" type="checkbox" name="r<%= r.id %>" value="<%= p.kode %>" aria-label="<%= r.nama %>: <%= p.nama %>" <%= r.permissions.some(x => x.permissionKode === p.kode) ? 'checked' : '' %>></td><% }) %></tr>
-      <% }) %>
-      </tbody>
-    </table>
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="card card-lg"><div class="list-group list-group-flush">
+      <% roles.forEach(r => { %><a href="?id=<%= r.id %>" class="list-group-item list-group-item-action <%= pilih && pilih.id === r.id ? 'active' : '' %>"><div class="fw-semibold"><%= r.nama %></div><div class="small"><%= menu.filter(m => r.permissions.some(p => p.permissionKode === m.izin)).length %> menu · <%= r._count.users %> orang</div></a><% }) %>
+      <% if (!roles.length) { %><div class="list-group-item text-secondary">Belum ada jabatan.</div><% } %>
+    </div></div>
+    <p class="small text-secondary mt-3 mb-0">Super Admin selalu bisa membuka semua menu. Warga biasa hanya melihat halaman tagihannya sendiri.</p>
   </div>
-  <div class="action-bar">
-    <div class="d-flex gap-2"><input name="newKode" class="form-control form-control-sm" placeholder="Kode role baru (opsional)" style="width:13rem"><input name="newNama" class="form-control form-control-sm" placeholder="Nama role baru" style="width:13rem"></div>
-    <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan</button>
+  <% if (pilih) { const punya = new Set(pilih.permissions.map(p => p.permissionKode)); %>
+  <div class="col-lg-9">
+    <form method="post" action="/admin/roles/<%= pilih.id %>" class="card card-lg" id="form-jabatan"><%- include('../partials/csrf') %>
+      <div class="card-body pb-2"><label class="form-label" for="jn">Nama jabatan</label><input id="jn" name="nama" value="<%= pilih.nama %>" class="form-control" style="max-width:22rem" required minlength="2" maxlength="60">
+        <div class="small text-secondary mt-2"><%= pilih.users.length ? 'Dijabat: ' + pilih.users.map(x => x.user.nama).join(', ') : 'Belum ada yang menjabat.' %></div></div>
+      <table class="table mb-0 table-centered table-rapat">
+        <thead><tr><th>Menu yang boleh dibuka</th><th>Yang boleh dilakukan di menu itu</th></tr></thead>
+        <tbody>
+        <% let grup = ''; menu.forEach(m => { if (m.grup !== grup) { grup = m.grup; %><tr><td colspan="2" class="small text-secondary text-uppercase fw-semibold pt-3"><%= grup === 'Menu' ? 'Utama' : grup %></td></tr><% } %>
+          <tr data-menu-izin>
+            <td><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" name="izin" value="<%= m.izin %>" id="i-<%= m.izin %>" data-buka <%= punya.has(m.izin) ? 'checked' : '' %>><label class="form-check-label fw-semibold" for="i-<%= m.izin %>"><i class="ti <%= m.ikon %> me-1"></i><%= m.nama %></label></div></td>
+            <td><% (m.aksi || []).forEach(([k, l]) => { %><div class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="izin" value="<%= k %>" id="i-<%= k %>" data-aksi <%= punya.has(k) ? 'checked' : '' %>><label class="form-check-label" for="i-<%= k %>"><%= l %></label></div><% }) %><% if (!m.aksi) { %><span class="small text-secondary"><%= m.ket || 'Melihat' %></span><% } %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+      <div class="action-bar"><span><% if (!pilih.sistem && !pilih._count.users) { %><button class="btn btn-link text-danger btn-sm px-0" form="hapus-jabatan"><i class="ti ti-trash me-1"></i>Hapus jabatan</button><% } %></span>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan</button></div>
+    </form>
+    <form method="post" action="/admin/roles/<%= pilih.id %>/hapus" id="hapus-jabatan" data-confirm="Hapus jabatan <%= pilih.nama %>?"><%- include('../partials/csrf') %></form>
   </div>
-</form>
+  <% } %>
+</div>
+<div class="modal fade" id="m-jabatan" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/roles"><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Tambah jabatan</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body">
+    <div class="mb-3"><label class="form-label" for="bn">Nama jabatan</label><input id="bn" name="nama" class="form-control" required minlength="2" maxlength="60" placeholder="mis. Seksi Keamanan"></div>
+    <label class="form-label" for="bs">Hak akses awal</label><select id="bs" name="salin" class="form-select"><option value="">Kosong, saya atur sendiri</option><% roles.forEach(r => { %><option value="<%= r.id %>">Sama seperti <%= r.nama %></option><% }) %></select>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Tambah</button></div>
+</form></div></div>
 <%- include('../partials/foot') %>

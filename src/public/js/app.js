@@ -328,3 +328,12 @@ document.querySelectorAll('form[data-rincian-form]').forEach(function (form) {
   var m = /^#detail-\d+$/.test(location.hash) && document.querySelector(location.hash + '[data-buka-hash]');
   if (m && window.bootstrap) bootstrap.Modal.getOrCreateInstance(m).show();
 })();
+
+// Hak akses jabatan: aksi ikut mati bila menunya dimatikan, menu ikut menyala bila aksinya dicentang.
+document.querySelectorAll('[data-menu-izin]').forEach(function (tr) {
+  var buka = tr.querySelector('[data-buka]'), aksi = tr.querySelectorAll('[data-aksi]');
+  tr.addEventListener('change', function (e) {
+    if (e.target === buka) { if (!buka.checked) aksi.forEach(function (a) { a.checked = false; }); }
+    else if (e.target.checked) buka.checked = true;
+  });
+});

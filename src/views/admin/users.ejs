@@ -1,10 +1,10 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'Akun', sub: 'Akun pengurus dan warga. Super Admin hanya bisa diubah oleh dirinya sendiri.' }) %>
+<%- include('../partials/page-header', { heading: 'Akun', sub: 'Tentukan jabatan tiap orang di sini. Menu yang tampil mengikuti jabatannya.' }) %>
   <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-user-baru"><i class="ti ti-user-plus me-1"></i>Akun baru</button>
 </div>
 <div class="card card-lg"><div class="table-responsive">
   <table class="table text-nowrap mb-0 table-centered table-hover">
-    <thead><tr><th>Akun</th><th>Role</th><th>Login terakhir</th><th>Status</th><th class="text-end"></th></tr></thead>
+    <thead><tr><th>Akun</th><th>Jabatan</th><th>Login terakhir</th><th>Status</th><th class="text-end"></th></tr></thead>
     <tbody>
     <% users.forEach(us => { const locked = us.isSuperAdmin && us.id !== user.id; %>
       <tr>
@@ -27,7 +27,7 @@
     <div class="mb-3"><label class="form-label">No. WhatsApp</label><input name="noWa" value="<%= us.noWa || '' %>" class="form-control"></div>
     <div class="mb-3"><label class="form-label">Password baru <span class="text-secondary">(kosongkan jika tetap)</span></label><input name="password" type="password" minlength="6" class="form-control" autocomplete="new-password"></div>
     <% if (!us.isSuperAdmin) { %>
-      <div class="mb-3"><div class="form-label">Role</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="r<%= us.id %>-<%= r.id %>" <%= rids.includes(r.id) ? 'checked' : '' %>><label class="form-check-label" for="r<%= us.id %>-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
+      <div class="mb-3"><div class="form-label">Jabatan</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="r<%= us.id %>-<%= r.id %>" <%= rids.includes(r.id) ? 'checked' : '' %>><label class="form-check-label" for="r<%= us.id %>-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
       <div class="mb-3"><label class="form-label">Rumah (untuk akun warga)</label><select name="rumah" multiple class="form-select" size="4"><% rumah.forEach(x => { %><option value="<%= x.id %>" <%= hs.includes(x.id) ? 'selected' : '' %>><%= x.kode %></option><% }) %></select></div>
       <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="aktif" id="ak-<%= us.id %>" <%= us.aktif ? 'checked' : '' %>><label class="form-check-label" for="ak-<%= us.id %>">Akun aktif</label></div>
     <% } %>
@@ -44,7 +44,7 @@
       <div class="col-6"><label class="form-label">Password</label><input name="password" type="password" minlength="6" class="form-control" required autocomplete="new-password"></div>
       <div class="col-12"><label class="form-label">Nama lengkap</label><input name="nama" class="form-control" required></div>
       <div class="col-12"><label class="form-label">No. WhatsApp</label><input name="noWa" class="form-control"></div>
-      <div class="col-12"><div class="form-label">Role</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="nr-<%= r.id %>"><label class="form-check-label" for="nr-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
+      <div class="col-12"><div class="form-label">Jabatan</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="nr-<%= r.id %>"><label class="form-check-label" for="nr-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
       <div class="col-12"><label class="form-label">Rumah (untuk akun warga)</label><select name="rumah" multiple class="form-select" size="4"><% rumah.forEach(x => { %><option value="<%= x.id %>"><%= x.kode %></option><% }) %></select></div>
     </div>
   </div>

@@ -178,7 +178,7 @@ r.post('/rumah/:id/identitas', requireSuperAdmin, async (req, res) => {
 });
 
 // ── Pengajuan perubahan dari warga ──
-r.get('/pengajuan', requirePerm('pengajuan.putuskan', 'rumah.lihat'), async (req, res) => {
+r.get('/pengajuan', requirePerm('pengajuan.putuskan'), async (req, res) => {
   const list = await prisma.pengajuanPerubahan.findMany({ orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], take: 100, include: { rumah: { include: { penghunian: { where: { selesai: null }, take: 1 } } } } });
   res.render('admin/pengajuan', { title: 'Pengajuan perubahan', list });
 });

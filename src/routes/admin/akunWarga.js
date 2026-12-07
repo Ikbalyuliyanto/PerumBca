@@ -6,6 +6,7 @@ const prisma = require('../../lib/prisma');
 const password = require('../../lib/password');
 const config = require('../../config');
 const { AppError } = require('../../lib/util');
+const { cekBolehKelola } = require('../../lib/izin');
 const { audit } = require('../../lib/audit');
 const { requirePerm } = require('../../middleware/auth');
 const wa = require('../../modules/wa/service');
@@ -36,13 +37,13 @@ async function antreWa(row, p) {
   return Boolean(ok);
 }
 
-r.get('/akun-warga', requirePerm('user.kelola'), async (req, res) => {
+r.get('/akun-warga', requirePerm('akunwarga.kelola'), async (req, res) => {
   const list = await daftar();
   res.render('admin/akun-warga', { title: 'Akun Warga', list, hasil: null, loginUrl: loginUrl() });
 });
 
 // Buat akun untuk semua rumah berpenghuni yang belum punya akun.
-r.post('/akun-warga/buat', requirePerm('user.kelola'), async (req, res) => {
+r.post('/akun-warga/buat', requirePerm('akunwarga.kelola'), async (req, res) => {
   const role = await prisma.role.findUnique({ where: { kode: 'WARGA' } });
   if (!role) throw new AppError('Role WARGA tidak ada. Jalankan seed.');
   const kirim = req.body.kirimWa === '1';
@@ -62,13 +63,14 @@ r.post('/akun-warga/buat', requirePerm('user.kelola'), async (req, res) => {
 });
 
 // Reset PIN satu rumah (sekalian buat akun bila belum ada).
-r.post('/akun-warga/:rumahId/reset', requirePerm('user.kelola'), async (req, res) => {
+r.post('/akun-warga/:rumahId/reset', requirePerm('akunwarga.kelola'), async (req, res) => {
   const row = (await daftar()).find((x) => x.id === Number(req.params.rumahId));
   if (!row) throw new AppError('Rumah tidak ditemukan', 404);
   if (!row.user && !row.ph) throw new AppError('Rumah belum ada penghuni di Data Warga.');
   const p = pin();
   const hash = await password.hash(p);
   if (row.user) {
+    await cekBolehKelola(req, { userId: row.user.id }); // warga yang juga pengurus
     await prisma.user.update({ where: { id: row.user.id }, data: { passwordHash: hash, aktif: true } });
     await prisma.$executeRaw`DELETE FROM "session" WHERE (sess->>'userId')::int = ${row.user.id}`;
   } else {
@@ -82,9 +84,10 @@ r.post('/akun-warga/:rumahId/reset', requirePerm('user.kelola'), async (req, res
   res.redirect('/admin/akun-warga');
 });
 
-r.post('/akun-warga/:rumahId/nonaktif', requirePerm('user.kelola'), async (req, res) => {
+r.post('/akun-warga/:rumahId/nonaktif', requirePerm('akunwarga.kelola'), async (req, res) => {
   const row = (await daftar()).find((x) => x.id === Number(req.params.rumahId));
   if (!row?.user) throw new AppError('Akun tidak ditemukan', 404);
+  await cekBolehKelola(req, { userId: row.user.id });
   await prisma.user.update({ where: { id: row.user.id }, data: { aktif: !row.user.aktif } });
   await prisma.$executeRaw`DELETE FROM "session" WHERE (sess->>'userId')::int = ${row.user.id}`;
   await audit(req, 'AKUN_WARGA_AKTIF', 'User', row.user.id, { aktif: !row.user.aktif });
