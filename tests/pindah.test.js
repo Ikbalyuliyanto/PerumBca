@@ -27,6 +27,7 @@ before(async () => {
   const D = await seedDasar();
   await prisma.user.create({ data: { username: 'lama', nama: 'Super lama', passwordHash: await password.hash('rahasia-lama-1'), isSuperAdmin: true } });
   await prisma.statusRumah.create({ data: { rumahId: D.a2.id, kondisi: 'KOSONG', berlakuMulai: '2026-01', komponenWajib: ['KAS'] } });
+  await prisma.penghunian.create({ data: { rumahId: D.a1.id, nama: 'Pak Uji', noWa: '6281234567789' } });
   await iuran.generateTagihan('2026-01');
   await cepat.bayarPilihan(D.a1.id, [{ periode: '2026-01', kode: null }], { userId: D.bendahara.id });
   fs.writeFileSync(path.join(UPLOAD_DIR, 'ujipindah.jpg'), ISI);
@@ -98,10 +99,19 @@ test('lewat web: unduh, impor menimpa data (cadangan dibuat), sesi berakhir, log
   await masuk('lama', 'rahasia-lama-1');
   const tok = await csrf('/admin/pindah-data');
   const dl = await req('/admin/pindah-data/ekspor', { method: 'POST', body: new URLSearchParams({ _csrf: tok, sandi: SANDI, ulang: SANDI }) });
-  assert.equal(dl.status, 200); assert.match(dl.headers.get('content-disposition'), /\.perumbca/);
+  assert.equal(dl.status, 200); assert.match(dl.headers.get('content-disposition'), /\.zip/);
   const isi = await dl.arrayBuffer();
+  // Isi ZIP: Excel terbaca dengan nomor WA disamarkan; Excel-nya sendiri ditolak untuk impor.
+  const zip = await require('jszip').loadAsync(isi);
+  const x = await zip.file('1-LIHAT-DATA.xlsx').async('nodebuffer');
+  const wb = new (require('exceljs').Workbook)(); await wb.xlsx.load(x);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Ringkasan', 'Warga', 'Tagihan', 'Pembayaran', 'Buku Kas', 'Pengeluaran']);
+  const teks = JSON.stringify(wb.worksheets.map((w) => w.getSheetValues()));
+  assert.match(teks, /Pak Uji/); assert.match(teks, /6281\*+789/); assert.doesNotMatch(teks, /6281234567789/);
+  fs.writeFileSync(path.join(KERJA, 'x.xlsx'), x);
+  await assert.rejects(pindah.impor(path.join(KERJA, 'x.xlsx'), SANDI), /hanya untuk dilihat/);
   await prisma.dana.create({ data: { kode: 'SETELAH', nama: 'Dibuat setelah ekspor' } });
-  const kirim = (t, yakin) => { const f = new FormData(); f.set('_csrf', t); f.set('sandi', SANDI); f.set('yakin', yakin); f.set('file', new Blob([isi]), 'a.perumbca'); return req('/admin/pindah-data/impor', { method: 'POST', body: f }); };
+  const kirim = (t, yakin) => { const f = new FormData(); f.set('_csrf', t); f.set('sandi', SANDI); f.set('yakin', yakin); f.set('file', new Blob([isi]), 'a.zip'); return req('/admin/pindah-data/impor', { method: 'POST', body: f }); };
   await kirim('palsu', 'GANTI'); await kirim(tok, 'tidak');
   assert.ok(await prisma.dana.findUnique({ where: { kode: 'SETELAH' } }));
   const r = await kirim(tok, 'GANTI');

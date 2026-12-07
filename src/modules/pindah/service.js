@@ -1,7 +1,9 @@
 'use strict';
 // Ekspor/impor SEMUA data (database + file unggahan) untuk pindah server.
 //
-// Format file: MAGIC | salt(16) | iv(12) | AES-256-GCM( gzip( NDJSON ) ) | tag(16)
+// Yang diunduh: ZIP berisi Excel (untuk dilihat, nomor WA disamarkan) + file .perumbca (terenkripsi, untuk impor).
+// Impor menerima ZIP itu langsung atau .perumbca di dalamnya.
+// Format .perumbca: MAGIC | salt(16) | iv(12) | AES-256-GCM( gzip( NDJSON ) ) | tag(16)
 // Baris NDJSON: header, lalu baris data per tabel {t, r:[...]}, lalu file {f, b64}, terakhir {akhir:true}.
 // Tidak ikut: sesi login, sesi WhatsApp, dan isi .env.
 const fs = require('fs');
@@ -13,10 +15,12 @@ const { pipeline } = require('stream');
 const { pipeline: pipa } = require('stream/promises');
 const { StringDecoder } = require('string_decoder');
 const { promisify } = require('util');
+const archiver = require('archiver');
 const { Client } = require('pg');
 const config = require('../../config');
 const { AppError } = require('../../lib/util');
 const { UPLOAD_DIR } = require('../../middleware/upload');
+const excel = require('./excel');
 
 const MAGIC = Buffer.from('PERUMBCA1\n');
 const KEPALA = MAGIC.length + 16 + 12;
@@ -119,17 +123,65 @@ exports.ekspor = (sandi) => sendiri(() => denganKoneksi(async (db) => {
   return { file, ringkasan: await tulisEkspor(db, file, sandi) };
 }));
 
+/** ZIP siap unduh: Excel yang bisa dibuka + data terenkripsi untuk impor. */
+exports.eksporZip = async (sandi) => {
+  const { file, ringkasan } = await exports.ekspor(sandi);
+  const xlsx = fileKerja('.xlsx'), zip = fileKerja('.zip');
+  try {
+    await excel.tulis(xlsx);
+    const z = archiver('zip', { store: true }); // isinya sudah terkompresi; impor membaca langsung dari dalam ZIP
+    const selesai = pipa(z, fs.createWriteStream(zip, { mode: 0o600 }));
+    z.file(xlsx, { name: '1-LIHAT-DATA.xlsx' });
+    z.file(file, { name: '2-UNTUK-IMPOR.perumbca' });
+    await Promise.all([z.finalize(), selesai]);
+    return { file: zip, ringkasan };
+  } catch (e) {
+    await fs.promises.rm(zip, { force: true });
+    throw e;
+  } finally {
+    for (const f of [file, xlsx]) await fs.promises.rm(f, { force: true });
+  }
+};
+
+/** Letak data .perumbca di dalam file: seluruh file, atau isi ZIP hasil eksporZip. */
+async function letakData(fh, size, salah) {
+  const baca = async (pos, n) => { const b = Buffer.alloc(n); const { bytesRead } = await fh.read(b, 0, n, pos); if (bytesRead !== n) throw salah(); return b; };
+  if ((await baca(0, 4)).readUInt32LE(0) !== 0x04034b50) return { mulai: 0, panjang: size };
+  const ekor = await baca(Math.max(0, size - 65557), Math.min(size, 65557));
+  const e = ekor.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  if (e < 0 || e + 22 > ekor.length) throw salah();
+  const panjangPusat = ekor.readUInt32LE(e + 12);
+  if (panjangPusat > 1024 * 1024) throw salah();
+  const pusat = await baca(ekor.readUInt32LE(e + 16), panjangPusat);
+  for (let p = 0; p + 46 <= pusat.length && pusat.readUInt32LE(p) === 0x02014b50;) {
+    const nNama = pusat.readUInt16LE(p + 28);
+    if (pusat.toString('utf8', p + 46, p + 46 + nNama).endsWith('.perumbca')) {
+      if (pusat.readUInt16LE(p + 10) !== 0) throw new AppError('ZIP ini sudah dibuat ulang. Buka ZIP-nya, lalu pilih file 2-UNTUK-IMPOR.perumbca di dalamnya.');
+      const lokal = pusat.readUInt32LE(p + 42), h = await baca(lokal, 30);
+      return { mulai: lokal + 30 + h.readUInt16LE(26) + h.readUInt16LE(28), panjang: pusat.readUInt32LE(p + 20) };
+    }
+    p += 46 + nNama + pusat.readUInt16LE(p + 30) + pusat.readUInt16LE(p + 32);
+  }
+  if (pusat.includes('xl/workbook.xml')) throw new AppError('File Excel hanya untuk dilihat. Untuk impor, pilih file ZIP hasil unduhan.');
+  throw salah();
+}
+
 async function bukaFile(file, sandi) {
-  const { size } = await fs.promises.stat(file);
+  const { size: ukuran } = await fs.promises.stat(file);
   const salah = () => new AppError('File ini bukan hasil ekspor aplikasi iuran, atau tidak lengkap.');
-  if (size < KEPALA + TAG + 1) throw salah();
+  if (ukuran < KEPALA + TAG + 1) throw salah();
   const fh = await fs.promises.open(file);
   const kepala = Buffer.alloc(KEPALA), tag = Buffer.alloc(TAG);
-  try { await fh.read(kepala, 0, KEPALA, 0); await fh.read(tag, 0, TAG, size - TAG); } finally { await fh.close(); }
+  let mulai, size;
+  try {
+    ({ mulai, panjang: size } = await letakData(fh, ukuran, salah));
+    if (size < KEPALA + TAG + 1 || mulai + size > ukuran) throw salah();
+    await fh.read(kepala, 0, KEPALA, mulai); await fh.read(tag, 0, TAG, mulai + size - TAG);
+  } finally { await fh.close(); }
   if (!kepala.subarray(0, MAGIC.length).equals(MAGIC)) throw salah();
   const kunci = await scrypt(sandi, kepala.subarray(MAGIC.length, MAGIC.length + 16), 32);
   const buka = () => crypto.createDecipheriv('aes-256-gcm', kunci, kepala.subarray(MAGIC.length + 16)).setAuthTag(tag);
-  const baca = () => fs.createReadStream(file, { start: KEPALA, end: size - TAG - 1 });
+  const baca = () => fs.createReadStream(file, { start: mulai + KEPALA, end: mulai + size - TAG - 1 });
   // Putaran pertama hanya memastikan password benar & file utuh, sebelum satu data pun disentuh.
   try {
     const d = buka();

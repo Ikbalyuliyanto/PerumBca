@@ -18,6 +18,7 @@
   "dependencies": {
     "@fontsource-variable/public-sans": "^5.3.0",
     "@prisma/client": "6.19.3",
+    "archiver": "5.3.2",
     "argon2": "0.44.0",
     "bootstrap": "5.3.8",
     "bootstrap-icons": "1.13.1",

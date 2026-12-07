@@ -24,13 +24,13 @@ r.get('/pindah-data', requireSuperAdmin, (req, res) => res.render('admin/pindah-
 r.post('/pindah-data/ekspor', requireSuperAdmin, async (req, res) => {
   const p = sandi(req.body.sandi);
   if (p !== req.body.ulang) throw new AppError('Ulangi password tidak sama.');
-  const { file, ringkasan } = await pindah.ekspor(p);
+  const { file, ringkasan } = await pindah.eksporZip(p);
   try {
     await audit(req, 'DATA_EKSPOR', 'Sistem', null, ringkasan);
   } catch (e) { await hapus(file); throw e; }
   const tgl = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).slice(0, 16).replace(/[-:]/g, '').replace(' ', '-');
   res.set('Cache-Control', 'no-store');
-  res.download(file, `data-iuran-${tgl}.perumbca`, { dotfiles: 'allow' }, (e) => { hapus(file); if (e && !res.headersSent) res.status(500).end(); });
+  res.download(file, `data-iuran-${tgl}.zip`, { dotfiles: 'allow' }, (e) => { hapus(file); if (e && !res.headersSent) res.status(500).end(); });
 });
 
 r.post('/pindah-data/impor', requireSuperAdmin, unggah.single('file'), (req, res, next) => verifyCsrf(req, res, (e) => { if (e && req.file) hapus(req.file.path); next(e); }), async (req, res) => {
