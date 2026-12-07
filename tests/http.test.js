@@ -334,7 +334,7 @@ test('jabatan: hanya menu yang diizinkan yang tampil & bisa dibuka, langsung ber
     }
   }
   // Pengelola akun tidak bisa menaikkan izinnya sendiri, atau mengambil alih akun yang lebih tinggi.
-  await simpan('user.kelola', 'akunwarga.kelola');
+  await simpan('user.kelola');
   const jt = await j.csrf('/admin/users');
   const me = await prisma.user.findUnique({ where: { username: 'ujijabatan' } });
   const bend = await prisma.role.findUnique({ where: { kode: 'BENDAHARA' } });
@@ -350,6 +350,41 @@ test('jabatan: hanya menu yang diizinkan yang tampil & bisa dibuka, langsung ber
   await prisma.user.delete({ where: { id: me.id } });
   await post(`/admin/roles/${id}/hapus`, { _csrf: tok });
   assert.equal(await prisma.role.findUnique({ where: { id } }), null);
+});
+
+test('akun rumah: rumah kosong tetap punya akun tapi tidak aktif, mengikuti status; reset ke 123456', async () => {
+  const c = await superClient();
+  const tok = await c.csrf('/admin/users');
+  const post = (u, form = {}) => c.req(u, { method: 'POST', form: { _csrf: tok, ...form } });
+  const blok = await prisma.blok.findFirst();
+  const rm = await prisma.rumah.create({ data: { blokId: blok.id, nomor: '77', kode: 'A77', status: { create: { kondisi: 'KOSONG', berlakuMulai: '2026-01', komponenWajib: [] } } } });
+  const ambil = () => prisma.user.findUnique({ where: { username: 'a77' } });
+  assert.match((await c.req('/admin/users')).text, /Lengkapi \d+ akun rumah/);
+  await post('/admin/users/lengkapi');
+  let a = await ambil();
+  assert.equal(a.aktif, false);
+  assert.ok(await password.verify(a.passwordHash, '123456'));
+  assert.doesNotMatch((await c.req('/admin/users')).text, /Lengkapi \d+ akun rumah/);
+  assert.match((await c.req('/admin/users?f=nonaktif')).text, /a77/);
+  const w = new Client();
+  assert.equal((await w.login('a77', '123456')).status, 401, 'akun nonaktif tidak bisa masuk');
+  const komp = (await iuran.kebijakanBerlaku('2026-01')).komponen[0].kode;
+  await post(`/admin/rumah/${rm.id}/status`, { kondisi: 'AKTIF', berlakuMulai: '2026-01', komponenWajib: komp });
+  assert.equal((await ambil()).aktif, true);
+  await prisma.user.update({ where: { id: a.id }, data: { passwordHash: await password.hash('lain-sekali') } });
+  await post(`/admin/users/${a.id}/reset`);
+  a = await ambil();
+  assert.ok(await password.verify(a.passwordHash, '123456'));
+  await post(`/admin/rumah/${rm.id}/status`, { kondisi: 'KOSONG', berlakuMulai: '2026-01' });
+  assert.equal((await ambil()).aktif, false);
+  // Super Admin tidak bisa direset ke password standar.
+  const sup = await prisma.user.findUnique({ where: { username: 'super' } });
+  await post(`/admin/users/${sup.id}/reset`);
+  assert.equal((await prisma.user.findUnique({ where: { id: sup.id } })).passwordHash, sup.passwordHash);
+  await prisma.user.delete({ where: { id: a.id } });
+  await prisma.tagihan.deleteMany({ where: { rumahId: rm.id } });
+  await prisma.statusRumah.deleteMany({ where: { rumahId: rm.id } });
+  await prisma.rumah.delete({ where: { id: rm.id } });
 });
 
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {

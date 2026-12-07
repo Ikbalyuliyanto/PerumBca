@@ -13,6 +13,7 @@ const { verifyCsrf } = require('../../middleware/csrf');
 const iuran = require('../../modules/iuran/service');
 const impor = require('../../modules/impor/service');
 const link = require('../../modules/warga/link');
+const akun = require('../../modules/warga/akun');
 
 const r = express.Router();
 const id = (v) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new AppError('ID tidak valid', 404); return n; };
@@ -50,6 +51,7 @@ r.post('/rumah/baru', requireSuperAdmin, async (req, res) => {
     await tx.statusRumah.create({ data: { rumahId: rm.id, kondisi: b.kondisi, berlakuMulai: b.berlakuMulai, komponenWajib: [], createdById: req.user.id } });
     return rm;
   });
+  await akun.lengkapi({ id: rumah.id });
   await audit(req, 'RUMAH_BARU', 'Rumah', rumah.id, b);
   res.redirect(`/admin/rumah/${rumah.id}`);
 });
@@ -110,6 +112,7 @@ r.post('/rumah/:id/status', requirePerm('rumah.kelola'), async (req, res) => {
     if (!komponenWajib.length) throw new AppError('Rumah berpenghuni minimal ikut satu iuran. Kalau tidak bayar sama sekali, ubah statusnya.');
     if (semua.every((k) => komponenWajib.includes(k))) komponenWajib = []; // ikut semua
   }
+  const kondisiLama = (await iuran.statusBerlaku(rumahId, periodeNow())).kondisi;
   await prisma.statusRumah.upsert({
     where: { rumahId_berlakuMulai: { rumahId, berlakuMulai: b.berlakuMulai } },
     update: { kondisi: b.kondisi, komponenWajib, catatan: b.catatan || null, createdById: req.user.id },
@@ -144,6 +147,8 @@ r.post('/rumah/:id/status', requirePerm('rumah.kelola'), async (req, res) => {
   let pesan = `Status rumah berlaku mulai ${b.berlakuMulai}.`;
   if (berubah.length) pesan += ` Tagihan ${berubah.join(', ')} disesuaikan: ${rupiah(sisaLama)} → ${rupiah(sisaBaru)}.`;
   if (tetap.length) pesan += ` Tagihan ${tetap.map((t) => t.periode).join(', ')} sudah ada pembayaran, jadi tidak diubah.`;
+  const akunAktif = await akun.ikutiStatus(rumahId, kondisiLama);
+  if (akunAktif !== null) pesan += akunAktif ? ' Akun rumah ini diaktifkan.' : ' Akun rumah ini dinonaktifkan.';
   req.flash('success', pesan);
   res.redirect(`/admin/rumah/${rumahId}`);
 });

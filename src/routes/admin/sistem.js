@@ -11,6 +11,7 @@ const { MENU, rapikanIzin } = require('../../config/menu');
 const { audit } = require('../../lib/audit');
 const { requirePerm, requireSuperAdmin } = require('../../middleware/auth');
 const wa = require('../../modules/wa/service');
+const akun = require('../../modules/warga/akun');
 const jobs = require('../../jobs');
 
 const r = express.Router();
@@ -18,11 +19,38 @@ const r = express.Router();
 // ── Akun ──
 r.get('/users', requirePerm('user.kelola'), async (req, res) => {
   const [users, roles, rumah] = await Promise.all([
-    prisma.user.findMany({ orderBy: [{ isSuperAdmin: 'desc' }, { username: 'asc' }], include: { roles: { include: { role: true } }, rumah: { include: { rumah: true } } } }),
+    prisma.user.findMany({ include: { roles: { include: { role: true } }, rumah: true } }),
     prisma.role.findMany({ orderBy: { id: 'asc' } }),
-    prisma.rumah.findMany({ orderBy: { kode: 'asc' }, select: { id: true, kode: true } }),
+    akun.daftarRumah(),
   ]);
-  res.render('admin/users', { title: 'Akun pengguna', users, roles, rumah });
+  const urut = new Map(rumah.map((x, i) => [x.username, { ...x, i }]));
+  const semua = users.map((x) => {
+    const r = urut.get(x.username);
+    return { ...x, akunRumah: Boolean(r), kondisi: r?.kondisi, adaWa: Boolean(r?.ph?.noWa), tampil: r?.ph?.nama || x.nama, pengurus: x.isSuperAdmin || x.roles.some((y) => y.role.kode !== 'WARGA'), i: r ? r.i : -1 };
+  }).sort((a, b) => b.isSuperAdmin - a.isSuperAdmin || b.pengurus - a.pengurus || a.i - b.i || a.username.localeCompare(b.username));
+  const counts = { semua: semua.length, pengurus: semua.filter((x) => x.pengurus).length, warga: semua.filter((x) => !x.pengurus).length, nonaktif: semua.filter((x) => !x.aktif).length };
+  const q = String(req.query.q || '').trim().toLowerCase(), f = req.query.f;
+  const list = semua.filter((x) => (f === 'pengurus' ? x.pengurus : f === 'warga' ? !x.pengurus : f === 'nonaktif' ? !x.aktif : true) && (!q || x.username.includes(q) || x.tampil.toLowerCase().includes(q)));
+  const ada = new Set(users.map((x) => x.username));
+  res.render('admin/users', { title: 'Akun', list, counts, roles, rumah, belum: rumah.filter((x) => !ada.has(x.username)).length });
+});
+
+r.post('/users/lengkapi', requirePerm('user.kelola'), async (req, res) => {
+  const h = await akun.lengkapi();
+  await audit(req, 'AKUN_RUMAH_LENGKAPI', 'User', null, h);
+  req.flash('success', `${h.dibuat} akun rumah dibuat (password 123456).${h.dinonaktifkan ? ` ${h.dinonaktifkan} akun rumah kosong dinonaktifkan.` : ''}`);
+  res.redirect('/admin/users');
+});
+
+r.post('/users/:id/reset', requirePerm('user.kelola'), async (req, res) => {
+  const t = await prisma.user.findUnique({ where: { id: Number(req.params.id) || 0 } });
+  if (!t) throw new AppError('Akun tidak ditemukan', 404);
+  if (t.isSuperAdmin) throw new AppError('Akun Super Admin tidak bisa direset ke password standar.', 403);
+  await cekBolehKelola(req, { userId: t.id });
+  const terkirim = await akun.reset(t, { kirimWa: req.body.kirimWa === '1' });
+  await audit(req, 'AKUN_RESET', 'User', t.id, { kirimWa: terkirim });
+  req.flash('success', `Password ${t.username} kembali ke ${akun.PASSWORD_STANDAR}${terkirim ? ' dan dikirim ke WA' : ''}.`);
+  res.redirect('/admin/users');
 });
 
 const userSchema = z.object({

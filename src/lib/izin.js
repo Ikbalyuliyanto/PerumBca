@@ -5,14 +5,11 @@ const { PERMISSIONS } = require('../config/permissions');
 
 /** Samakan daftar izin di database dengan kode (saat start, seed, dan setelah impor data versi lama). */
 exports.sinkronIzin = () => prisma.$transaction(async (tx) => {
-  const ada = new Set((await tx.permission.findMany()).map((p) => p.kode));
   for (const [kode, nama, grup] of PERMISSIONS) await tx.permission.upsert({ where: { kode }, update: { nama, grup }, create: { kode, nama, grup } });
-  const salin = async (dari, ke) => {
-    const rows = await tx.rolePermission.findMany({ where: { permissionKode: dari } });
-    await tx.rolePermission.createMany({ data: rows.map((x) => ({ roleId: x.roleId, permissionKode: ke })), skipDuplicates: true });
-  };
-  // Dulu menu Akun Warga memakai izin menu Akun, dan Ronda bisa dibuka dengan izin kelola saja.
-  if (!ada.has('akunwarga.kelola')) { await salin('user.kelola', 'akunwarga.kelola'); await salin('ronda.kelola', 'ronda.lihat'); }
+  await tx.permission.deleteMany({ where: { kode: { notIn: PERMISSIONS.map((p) => p[0]) } } });
+  // Aksi selalu butuh menunya: dulu Ronda bisa dibuka dengan izin kelola saja.
+  const kelola = await tx.rolePermission.findMany({ where: { permissionKode: 'ronda.kelola' } });
+  await tx.rolePermission.createMany({ data: kelola.map((x) => ({ roleId: x.roleId, permissionKode: 'ronda.lihat' })), skipDuplicates: true });
 });
 
 /**

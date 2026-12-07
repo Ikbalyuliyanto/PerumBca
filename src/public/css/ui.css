@@ -132,3 +132,8 @@ summary::-webkit-details-marker { display: none; }
 .info-pengeluaran { display: grid; grid-template-columns: 5.5rem 1fr; gap: .2rem .5rem; margin: 1rem 0 0; padding-top: .75rem; border-top: 1px solid var(--ds-border-color); font-size: .875rem; }
 .info-pengeluaran dt { font-weight: 400; color: var(--ds-secondary-color); }
 .info-pengeluaran dd { margin: 0; }
+
+/* Daftar akun */
+.kol-username { max-width: 9rem; }
+.kol-nama { max-width: 10rem; }
+@media (max-width: 575.98px) { .kol-username { max-width: 5rem; } .kol-nama { max-width: 7.5rem; } }

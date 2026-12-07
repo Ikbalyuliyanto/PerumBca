@@ -1,53 +1,74 @@
 <%- include('../partials/head') %>
-<%- include('../partials/page-header', { heading: 'Akun', sub: 'Tentukan jabatan tiap orang di sini. Menu yang tampil mengikuti jabatannya.' }) %>
-  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-user-baru"><i class="ti ti-user-plus me-1"></i>Akun baru</button>
-</div>
-<div class="card card-lg"><div class="table-responsive">
-  <table class="table text-nowrap mb-0 table-centered table-hover">
-    <thead><tr><th>Akun</th><th>Jabatan</th><th>Login terakhir</th><th>Status</th><th class="text-end"></th></tr></thead>
-    <tbody>
-    <% users.forEach(us => { const locked = us.isSuperAdmin && us.id !== user.id; %>
-      <tr>
-        <td><div class="fw-semibold"><%= us.nama %></div><div class="small text-secondary">@<%= us.username %></div></td>
-        <td><% if (us.isSuperAdmin) { %><%- u.badge('warning', 'Super Admin') %><% } %><% us.roles.forEach(r => { %> <%- u.badge('info', r.role.nama) %><% }) %><% if (us.rumah.length) { %> <span class="small text-secondary">· rumah <%= us.rumah.map(x => x.rumah.kode).join(', ') %></span><% } %></td>
-        <td class="small text-secondary"><%= u.waktu(us.lastLoginAt) %></td>
-        <td><%- us.aktif ? u.badge('success', 'Aktif') : u.badge('secondary', 'Nonaktif') %></td>
-        <td class="text-end"><% if (!locked) { %><button class="btn btn-white btn-sm" data-bs-toggle="modal" data-bs-target="#u-<%= us.id %>">Ubah</button><% } %></td>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table>
-</div></div>
-
-<% users.forEach(us => { if (us.isSuperAdmin && us.id !== user.id) return; const rids = us.roles.map(r => r.roleId); const hs = us.rumah.map(r => r.rumahId); %>
-<div class="modal fade" id="u-<%= us.id %>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/users/<%= us.id %>"><%- include('../partials/csrf') %>
-  <div class="modal-header"><h5 class="modal-title">Ubah akun @<%= us.username %></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-  <div class="modal-body">
-    <div class="mb-3"><label class="form-label">Nama</label><input name="nama" value="<%= us.nama %>" class="form-control" required></div>
-    <div class="mb-3"><label class="form-label">No. WhatsApp</label><input name="noWa" value="<%= us.noWa || '' %>" class="form-control"></div>
-    <div class="mb-3"><label class="form-label">Password baru <span class="text-secondary">(kosongkan jika tetap)</span></label><input name="password" type="password" minlength="6" class="form-control" autocomplete="new-password"></div>
-    <% if (!us.isSuperAdmin) { %>
-      <div class="mb-3"><div class="form-label">Jabatan</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="r<%= us.id %>-<%= r.id %>" <%= rids.includes(r.id) ? 'checked' : '' %>><label class="form-check-label" for="r<%= us.id %>-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
-      <div class="mb-3"><label class="form-label">Rumah (untuk akun warga)</label><select name="rumah" multiple class="form-select" size="4"><% rumah.forEach(x => { %><option value="<%= x.id %>" <%= hs.includes(x.id) ? 'selected' : '' %>><%= x.kode %></option><% }) %></select></div>
-      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="aktif" id="ak-<%= us.id %>" <%= us.aktif ? 'checked' : '' %>><label class="form-check-label" for="ak-<%= us.id %>">Akun aktif</label></div>
-    <% } %>
+<%- include('../partials/page-header', { heading: 'Akun', sub: 'Username rumah = kode blok (mis. b3), password awal 123456.' }) %>
+  <div class="d-flex flex-wrap gap-2">
+    <% if (belum) { %><form method="post" action="/admin/users/lengkapi" data-confirm="Buat akun untuk <%= belum %> rumah yang belum punya? Password awal 123456, akun rumah kosong dibuat tidak aktif."><%- include('../partials/csrf') %><button class="btn btn-white"><i class="ti ti-key me-1"></i>Lengkapi <%= belum %> akun rumah</button></form><% } %>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-user-baru"><i class="ti ti-user-plus me-1"></i>Akun baru</button>
   </div>
-  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Simpan</button></div>
-</form></div></div>
+</div>
+<% const bagi = Math.ceil(list.length / 2); const parts = list.length > 8 ? [list.slice(0, bagi), list.slice(bagi)] : [list]; const jabatan = (us) => us.roles.filter(r => r.role.kode !== 'WARGA'); %>
+<div class="d-flex mb-4 flex-wrap justify-content-between align-items-center gap-3">
+  <ul class="nav nav-pills gap-1">
+    <% [['', 'Semua', counts.semua], ['pengurus', 'Pengurus', counts.pengurus], ['warga', 'Warga', counts.warga], ['nonaktif', 'Tidak aktif', counts.nonaktif]].forEach(([k, l, n]) => { %><li class="nav-item"><a class="nav-link py-1 px-3 <%= (query.f || '') === k ? 'active' : '' %>" href="?f=<%= k %>"><%= l %> <span class="opacity-75 small"><%= n %></span></a></li><% }) %>
+  </ul>
+  <form method="get" class="d-flex gap-2"><% if (query.f) { %><input type="hidden" name="f" value="<%= query.f %>"><% } %>
+    <input name="q" value="<%= query.q || '' %>" class="form-control form-control-sm" placeholder="Cari blok / nama" style="width:180px"><button class="btn btn-white btn-sm" aria-label="Cari"><i class="ti ti-search"></i></button></form>
+</div>
+
+<div class="row g-4">
+<% parts.forEach(rows => { %>
+  <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>"><div class="card card-lg h-100"><div class="table-responsive">
+    <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
+      <thead><tr><th>Username</th><th>Nama</th><th class="d-none d-sm-table-cell">Jabatan</th><th class="text-center">Status</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+      <% rows.forEach(us => { const jb = jabatan(us); const kunci = us.isSuperAdmin && us.id !== user.id; %>
+        <tr class="<%= us.aktif ? '' : 'opacity-50' %>">
+          <td class="fw-bold text-truncate kol-username" title="<%= us.username %>"><%= us.username %></td>
+          <td class="text-truncate kol-nama" title="<%= us.tampil %>"><%= us.tampil %><% if (us.pengurus) { %><div class="d-sm-none small text-info"><%= us.isSuperAdmin ? 'Super Admin' : jb.map(r => r.role.nama).join(', ') %></div><% } %></td>
+          <td class="d-none d-sm-table-cell"><% if (us.isSuperAdmin) { %><%- u.badge('warning', 'Super Admin') %><% } %><% jb.forEach(r => { %> <%- u.badge('info', r.role.nama) %><% }) %><% if (!us.isSuperAdmin && !jb.length) { %><span class="text-secondary">Warga</span><% } %></td>
+          <td class="text-center"><span class="ikon-status text-<%= us.aktif ? 'success' : 'secondary' %>" data-bs-toggle="tooltip" title="<%= us.aktif ? 'Aktif' : us.kondisi === 'KOSONG' ? 'Tidak aktif (rumah kosong)' : 'Tidak aktif' %>" tabindex="0" role="img" aria-label="<%= us.aktif ? 'Aktif' : 'Tidak aktif' %>"><i class="ti <%= us.aktif ? 'ti-circle-check' : 'ti-ban' %>"></i></span></td>
+          <td class="text-end"><% if (!kunci) { %><button class="btn btn-white btn-sm btn-ikon" data-bs-toggle="modal" data-bs-target="#u-<%= us.id %>" title="Ubah" aria-label="Ubah <%= us.username %>"><i class="ti ti-pencil"></i></button><% } else { %><i class="ti ti-lock text-secondary" title="Hanya bisa diubah pemiliknya"></i><% } %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div></div></div>
+<% }) %>
+<% if (!list.length) { %><div class="col-12"><div class="card card-lg"><div class="card-body text-center text-secondary py-8">Tidak ada data.</div></div></div><% } %>
+</div>
+
+<% list.forEach(us => { if (us.isSuperAdmin && us.id !== user.id) return; const rids = us.roles.map(r => r.roleId); const hs = us.rumah.map(r => r.rumahId); %>
+<div class="modal fade" id="u-<%= us.id %>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><div><h5 class="modal-title mb-0"><%= us.tampil %></h5><div class="small text-secondary">Username <b><%= us.username %></b> · terakhir masuk <%= us.lastLoginAt ? u.waktu(us.lastLoginAt) : 'belum pernah' %></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <form method="post" action="/admin/users/<%= us.id %>" id="fu-<%= us.id %>" class="modal-body"><%- include('../partials/csrf') %>
+    <% if (!us.isSuperAdmin) { %>
+      <div class="mb-3"><div class="form-label">Jabatan <span class="text-secondary">(kosongkan untuk warga biasa)</span></div><% roles.forEach(r => { if (r.kode === 'WARGA') { if (rids.includes(r.id)) { %><input type="hidden" name="roles" value="<%= r.id %>"><% } return; } %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="r<%= us.id %>-<%= r.id %>" <%= rids.includes(r.id) ? 'checked' : '' %>><label class="form-check-label" for="r<%= us.id %>-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
+      <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="aktif" id="ak-<%= us.id %>" <%= us.aktif ? 'checked' : '' %>><label class="form-check-label" for="ak-<%= us.id %>">Akun aktif (bisa masuk)</label></div>
+    <% } %>
+    <div class="row g-3">
+      <div class="col-6"><label class="form-label">Nama</label><input name="nama" value="<%= us.tampil %>" class="form-control" required minlength="2" maxlength="80"></div>
+      <div class="col-6"><label class="form-label">No. WhatsApp</label><input name="noWa" value="<%= us.noWa || '' %>" class="form-control"></div>
+      <div class="col-12"><label class="form-label">Password baru <span class="text-secondary">(kosongkan jika tetap)</span></label><input name="password" type="password" minlength="6" class="form-control" autocomplete="new-password"></div>
+      <% if (us.akunRumah || us.isSuperAdmin) { hs.forEach(h => { %><input type="hidden" name="rumah" value="<%= h %>"><% }); } else { %>
+      <div class="col-12"><label class="form-label">Rumah yang bisa dilihat <span class="text-secondary">(opsional)</span></label><select name="rumah" multiple class="form-select" size="3"><% rumah.forEach(x => { %><option value="<%= x.id %>" <%= hs.includes(x.id) ? 'selected' : '' %>><%= x.kode %></option><% }) %></select></div><% } %>
+    </div>
+  </form>
+  <div class="modal-footer">
+    <% if (us.akunRumah && !us.isSuperAdmin) { %><form method="post" action="/admin/users/<%= us.id %>/reset" class="me-auto" data-confirm="Kembalikan password <%= us.username %> ke 123456?"><%- include('../partials/csrf') %>
+      <button class="btn btn-white btn-sm"><i class="ti ti-key me-1"></i>Reset ke 123456</button><% if (us.adaWa && us.aktif) { %> <button class="btn btn-white btn-sm" name="kirimWa" value="1" title="Reset lalu kirim info login ke WA"><i class="ti ti-brand-whatsapp"></i></button><% } %></form><% } %>
+    <button class="btn btn-primary" form="fu-<%= us.id %>">Simpan</button>
+  </div>
+</div></div></div>
 <% }) %>
 
 <div class="modal fade" id="modal-user-baru" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/users"><%- include('../partials/csrf') %>
-  <div class="modal-header"><h5 class="modal-title">Akun baru</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-  <div class="modal-body">
-    <div class="row g-3">
-      <div class="col-6"><label class="form-label">Username</label><input name="username" class="form-control" required autocapitalize="none"></div>
-      <div class="col-6"><label class="form-label">Password</label><input name="password" type="password" minlength="6" class="form-control" required autocomplete="new-password"></div>
-      <div class="col-12"><label class="form-label">Nama lengkap</label><input name="nama" class="form-control" required></div>
-      <div class="col-12"><label class="form-label">No. WhatsApp</label><input name="noWa" class="form-control"></div>
-      <div class="col-12"><div class="form-label">Jabatan</div><% roles.forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="nr-<%= r.id %>"><label class="form-check-label" for="nr-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
-      <div class="col-12"><label class="form-label">Rumah (untuk akun warga)</label><select name="rumah" multiple class="form-select" size="4"><% rumah.forEach(x => { %><option value="<%= x.id %>"><%= x.kode %></option><% }) %></select></div>
-    </div>
-  </div>
+  <div class="modal-header"><div><h5 class="modal-title mb-0">Akun baru</h5><div class="small text-secondary">Untuk pengurus yang tidak memakai akun rumahnya.</div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body"><div class="row g-3">
+    <div class="col-6"><label class="form-label">Username</label><input name="username" class="form-control" required autocapitalize="none"></div>
+    <div class="col-6"><label class="form-label">Password</label><input name="password" type="password" minlength="6" class="form-control" required autocomplete="new-password"></div>
+    <div class="col-6"><label class="form-label">Nama lengkap</label><input name="nama" class="form-control" required></div>
+    <div class="col-6"><label class="form-label">No. WhatsApp</label><input name="noWa" class="form-control"></div>
+    <div class="col-12"><div class="form-label">Jabatan</div><% roles.filter(r => r.kode !== 'WARGA').forEach(r => { %><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="roles" value="<%= r.id %>" id="nr-<%= r.id %>"><label class="form-check-label" for="nr-<%= r.id %>"><%= r.nama %></label></div><% }) %></div>
+  </div></div>
   <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Buat akun</button></div>
 </form></div></div>
 <%- include('../partials/foot') %>
