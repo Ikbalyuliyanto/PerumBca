@@ -75,7 +75,9 @@
   </ul>
 </div>
 <% if (bisaUbah) { %>
-  <form method="post" action="/admin/ronda/<%= j.id %>/hapus" class="mt-4 text-end no-print" data-confirm="Hapus jadwal ini beserta semua malam & riwayat tukarnya?"><%- include('../partials/csrf') %><button class="btn btn-link text-danger btn-sm"><i class="ti ti-trash me-1"></i>Hapus jadwal</button></form>
+  <% if (j.status === "DRAFT") { %>
+  <form method="post" action="/admin/ronda/<%= j.id %>/hapus" class="mt-4 text-end no-print" data-confirm="Hapus draft jadwal ini?"><%- include('../partials/csrf') %><button class="btn btn-link text-danger btn-sm"><i class="ti ti-trash me-1"></i>Hapus jadwal</button></form>
+  <% } %>
 <% } %>
 
 <% j.shift.forEach(s => { const rg = j.regu.find(x => x.id === s.reguId); const penasihat = rg ? rg.anggota.filter(x => x.peran === 'PENASIHAT') : []; %>

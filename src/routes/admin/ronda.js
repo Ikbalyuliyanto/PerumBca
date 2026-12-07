@@ -160,6 +160,12 @@ r.post('/ronda/:id/buka', requireSuperAdmin, async (req, res) => {
 r.post('/ronda/:id/hapus', requirePerm('ronda.kelola'), async (req, res) => {
   const j = await jadwalOr404(req);
   cekUbah(j, req);
+  // Hanya draft yang belum terpakai yang boleh dihapus permanen; selebihnya disimpan sebagai riwayat.
+  const hariIni = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }));
+  const terpakai = j.status !== 'DRAFT'
+    || (await prisma.rondaShift.count({ where: { jadwalId: j.id, tanggal: { lt: hariIni } } }))
+    || (await prisma.rondaTukar.count({ where: { keShift: { jadwalId: j.id } } }));
+  if (terpakai) throw new AppError('Jadwal ini sudah dipakai, jadi tidak bisa dihapus dan tetap disimpan sebagai riwayat.');
   await prisma.rondaJadwal.delete({ where: { id: j.id } });
   await audit(req, 'RONDA_HAPUS', 'RondaJadwal', j.id, { nama: j.nama });
   req.flash('success', 'Jadwal dihapus.');

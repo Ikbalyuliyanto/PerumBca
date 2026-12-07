@@ -272,6 +272,38 @@ test('bayar ceklis: bawaan nonaktif & ditolak server, muncul setelah diaktifkan 
   await prisma.tagihan.deleteMany({ where: { periode: '2093-01' } });
 });
 
+test('data terpakai tidak terhapus permanen: dana, tagihan dibebaskan, jadwal ronda terkunci', async () => {
+  const c = await superClient();
+  const tok = await c.csrf('/admin/jenis-iuran');
+  // Dana yang baru dipakai tagihan (belum ada transaksi kas) → nonaktif, bukan hapus.
+  const d = await prisma.dana.create({ data: { kode: 'UJI_PAKAI', nama: 'Dana Uji Pakai' } });
+  await iuran.generateTagihan('2092-01');
+  const [a, b] = await prisma.tagihan.findMany({ where: { periode: '2092-01' }, include: { items: true }, take: 2 });
+  await prisma.tagihanItem.update({ where: { id: b.items[0].id }, data: { danaId: d.id } });
+  await c.req(`/admin/jenis-iuran/dana/${d.id}/hapus`, { method: 'POST', form: { _csrf: tok } });
+  assert.equal((await prisma.dana.findUnique({ where: { id: d.id } }))?.aktif, false);
+  // Tagihan dibebaskan / diatur manual tetap utuh saat jenis iuran berubah.
+  await prisma.tagihan.update({ where: { id: a.id }, data: { status: 'DIBATALKAN' } });
+  await prisma.tagihan.update({ where: { id: b.id }, data: { sumber: 'MANUAL' } });
+  const dana = await prisma.dana.findFirst({ where: { aktif: true } });
+  await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: tok, nama: 'Taman', nominal: '1.000', danaId: String(dana.id), mulai: '2092-01' } });
+  assert.ok((await iuran.kebijakanBerlaku('2092-01')).komponen.some((k) => k.kode === 'TAMAN'));
+  assert.equal((await prisma.tagihan.findUnique({ where: { id: a.id } }))?.status, 'DIBATALKAN');
+  assert.equal((await prisma.tagihan.findUnique({ where: { id: b.id } }))?.total, b.total);
+  await prisma.tagihan.deleteMany({ where: { periode: '2092-01' } });
+  await prisma.kebijakan.deleteMany({ where: { berlakuMulai: '2092-01' } });
+  await prisma.dana.delete({ where: { id: d.id } });
+  // Jadwal ronda: terkunci ditolak, draft yang belum terpakai boleh.
+  const dasar = { nama: 'Uji hapus', mulai: new Date('2092-01-01'), selesai: new Date('2092-02-01'), hari: 6, jumlahRegu: 1 };
+  const j = await prisma.rondaJadwal.create({ data: { ...dasar, status: 'TERKUNCI' } });
+  const hapus = () => c.req(`/admin/ronda/${j.id}/hapus`, { method: 'POST', form: { _csrf: tok } });
+  await hapus();
+  assert.ok(await prisma.rondaJadwal.findUnique({ where: { id: j.id } }));
+  await prisma.rondaJadwal.update({ where: { id: j.id }, data: { status: 'DRAFT' } });
+  await hapus();
+  assert.equal(await prisma.rondaJadwal.findUnique({ where: { id: j.id } }), null);
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');

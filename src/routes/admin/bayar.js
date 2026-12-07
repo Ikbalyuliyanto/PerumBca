@@ -89,9 +89,11 @@ async function simpanVersi(mulai, ubah, userId) {
   const ikut = nanti.map((v) => { let k = salin(v); try { k = cek(ubah(k)); } catch (e) { if (!(e instanceof AppError)) throw e; } return { v, k }; });
   const semua = [{ mulai, k: komponen }, ...ikut.map((x) => ({ mulai: x.v.berlakuMulai, k: x.k }))];
   // Tagihan yang sudah dibuat mulai bulan itu: boleh dibuat ulang selama belum ada pembayaran sama sekali.
-  const tagihanLama = await prisma.tagihan.findMany({ where: { periode: { gte: mulai } }, select: { id: true, rumahId: true, periode: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: {} } } } } } } });
-  const sudahBayar = tagihanLama.find((t) => t.terbayar > 0 || t._count.items > 0);
+  // Yang sudah dibebaskan atau diatur manual (tombol Atur) adalah keputusan pengurus: tidak dihapus & tidak dibuat ulang.
+  const tagihanMulai = await prisma.tagihan.findMany({ where: { periode: { gte: mulai } }, select: { status: true, sumber: true, id: true, rumahId: true, periode: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: {} } } } } } } });
+  const sudahBayar = tagihanMulai.find((t) => t.terbayar > 0 || t._count.items > 0);
   if (sudahBayar) throw new AppError(`Tagihan ${sudahBayar.periode} sudah ada yang dibayar, jadi tidak bisa diubah. Pilih bulan berlaku sesudah ${sudahBayar.periode}.`);
+  const tagihanLama = tagihanMulai.filter((t) => t.status !== "DIBATALKAN" && t.sumber !== "MANUAL");
   await prisma.$transaction(async (tx) => {
     if (tagihanLama.length) await tx.tagihan.deleteMany({ where: { id: { in: tagihanLama.map((t) => t.id) } } });
     for (const x of semua) {
@@ -226,7 +228,8 @@ r.post("/jenis-iuran/dana/:id/hapus", requirePerm("kebijakan.kelola"), async (re
   const kompLama = await prisma.komponenIuran.count({ where: { danaId: id } });
   const saldoNya = (await ledger.saldoDana()).find((x) => x.id === id)?.saldo || 0;
   if (saldoNya) throw new AppError(`${d.nama} masih punya saldo ${rupiah(saldoNya)}. Pindahkan dulu lewat Buku Kas → Pindah dana.`);
-  if (d._count.ledger || kompLama) {
+  const dipakaiLain = (await prisma.pengeluaran.count({ where: { danaId: id } })) || (await prisma.tagihanItem.count({ where: { danaId: id } }));
+  if (d._count.ledger || kompLama || dipakaiLain) {
     await prisma.dana.update({ where: { id }, data: { aktif: false } });
     req.flash("success", `${d.nama} dinonaktifkan. Karena punya riwayat transaksi/iuran lama, dana disimpan di daftar "Dana nonaktif" supaya laporan lama tetap benar.`);
   } else {
