@@ -100,5 +100,6 @@ exports.kirimLink = async (id) => {
     const isi = `Assalamualaikum ${x.ph.nama} (blok ${x.kode}),\n\nMohon ikut memilih: *${v.judul}*\nBatas: ${waktu(v.selesai)}\n\nPilih lewat link ini:\n${linkRumah(id, rumah.get(x.id))}\n\nLink ini khusus untuk rumah Anda, jangan dibagikan.`;
     if (await wa.enqueue({ tujuan: x.ph.noWa, jenis: 'VOTING', isi, rumahId: x.id, refKey: `voting:${id}:${x.id}:${hari}` })) antre++;
   }
+  if (antre) wa.prosesAntrean(50).catch((e) => console.error('[voting] kirim WA', e.message)); // langsung, tidak menunggu job tiap menit
   return { belum: belum.length, antre, tanpaWa: belum.filter((x) => !x.ph.noWa).length };
 };
