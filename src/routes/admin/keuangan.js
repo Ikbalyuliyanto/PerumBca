@@ -206,14 +206,14 @@ r.post("/pengeluaran/:id/rincian", requirePerm("pengeluaran.ajukan"), async (req
   await pengeluaran.tambahRincian(Number(req.params.id), { nama: req.body.nama, nominal: num(req.body.nominal) });
   await audit(req, "PENGELUARAN_RINCIAN_TAMBAH", "Pengeluaran", req.params.id, { nama: req.body.nama });
   req.flash("success", "Rincian ditambahkan.");
-  res.redirect("/admin/pengeluaran#p-" + Number(req.params.id));
+  res.redirect("/admin/pengeluaran#detail-" + Number(req.params.id));
 });
 
 r.post("/pengeluaran/:id/rincian/:rid/hapus", requirePerm("pengeluaran.ajukan"), async (req, res) => {
   await pengeluaran.hapusRincian(Number(req.params.id), Number(req.params.rid));
   await audit(req, "PENGELUARAN_RINCIAN_HAPUS", "Pengeluaran", req.params.id, { rincianId: req.params.rid });
   req.flash("success", "Rincian dihapus.");
-  res.redirect("/admin/pengeluaran#p-" + Number(req.params.id));
+  res.redirect("/admin/pengeluaran#detail-" + Number(req.params.id));
 });
 
 r.post('/pengeluaran/:id/ajukan', requirePerm('pengeluaran.ajukan'), async (req, res) => {

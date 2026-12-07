@@ -116,3 +116,19 @@ summary::-webkit-details-marker { display: none; }
   #pay-form .action-bar input[name="catatan"] { flex: 1; min-width: 0; width: auto !important; }
   #pay-form #pay-submit { width: 100%; padding-top: .4rem; padding-bottom: .4rem; }
 }
+
+/* Daftar pengeluaran ringkas + jendela detail */
+.saldo-chip { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .8rem; border: 1px solid var(--ds-border-color); border-radius: .75rem; font-size: .875rem; }
+.tabel-pengeluaran { table-layout: fixed; }
+.tabel-pengeluaran .kol-nominal { width: 8rem; }
+.tabel-pengeluaran .kol-status { width: 8.5rem; }
+.tabel-pengeluaran .kol-aksi { width: 4rem; }
+@media (max-width: 767.98px) {
+  .tabel-pengeluaran .kol-nominal { width: 6.5rem; }
+  .tabel-pengeluaran .kol-status { width: 3.8rem; }
+  .tabel-pengeluaran .kol-aksi { width: 3.4rem; }
+  .tabel-pengeluaran td.text-truncate { white-space: normal; line-height: 1.25; }
+}
+.info-pengeluaran { display: grid; grid-template-columns: 5.5rem 1fr; gap: .2rem .5rem; margin: 1rem 0 0; padding-top: .75rem; border-top: 1px solid var(--ds-border-color); font-size: .875rem; }
+.info-pengeluaran dt { font-weight: 400; color: var(--ds-secondary-color); }
+.info-pengeluaran dd { margin: 0; }

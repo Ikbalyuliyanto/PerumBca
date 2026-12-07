@@ -322,3 +322,9 @@ document.querySelectorAll('form[data-rincian-form]').forEach(function (form) {
     if (!ok) { e.preventDefault(); alert('Isi minimal satu rincian (nama dan nominal).'); }
   });
 });
+
+// Buka lagi jendela detail sesuai alamat (#detail-12), mis. setelah menambah rincian.
+(function () {
+  var m = /^#detail-\d+$/.test(location.hash) && document.querySelector(location.hash + '[data-buka-hash]');
+  if (m && window.bootstrap) bootstrap.Modal.getOrCreateInstance(m).show();
+})();
