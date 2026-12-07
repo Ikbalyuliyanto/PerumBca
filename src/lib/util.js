@@ -53,6 +53,11 @@ exports.KONDISI = KONDISI;
 exports.badgeKondisi = (k) => exports.badge(...(KONDISI[k] || ['secondary', k]));
 const IURAN = { LUNAS: ['success', 'Lunas', 'ti-circle-check'], SEBAGIAN: ['warning', 'Sebagian', 'ti-alert-triangle'], BELUM: ['danger', 'Belum', 'ti-circle-x'], BEBAS: ['secondary', 'Tidak wajib', 'ti-minus'], DIBATALKAN: ['secondary', 'Batal', 'ti-ban'] };
 exports.badgeIuran = (s) => exports.badge(...(IURAN[s] || ['secondary', s]));
+// Versi ikon saja (tabel sempit/HP): teks status muncul saat disorot atau disentuh.
+exports.ikonIuran = (s) => {
+  const [warna, teks, ikon] = IURAN[s] || ['secondary', s, 'ti-minus'];
+  return `<span class="ikon-status text-${warna}" data-bs-toggle="tooltip" title="${esc(teks)}" tabindex="0" role="img" aria-label="${esc(teks)}"><i class="ti ${ikon}"></i></span>`;
+};
 const BAYAR = { DIPOSTING: ['success', 'Diterima'], MENUNGGU: ['warning', 'Menunggu verifikasi'], DITOLAK: ['secondary', 'Ditolak'], DIBATALKAN: ['dark', 'Dibatalkan'] };
 exports.badgeBayar = (s) => exports.badge(...(BAYAR[s] || ['secondary', s]));
 const PGL = { DRAFT: ['secondary', 'Draft'], PENDING: ['warning', 'Menunggu persetujuan'], APPROVED: ['info', 'Disetujui, belum dibayar'], REJECTED: ['danger', 'Ditolak'], PAID: ['success', 'Sudah dibayar'], CANCELLED: ['secondary', 'Dibatalkan'] };
