@@ -175,3 +175,8 @@ summary::-webkit-details-marker { display: none; }
   .doc-laporan > :last-child { margin-bottom: 0; }
   .doc-laporan .ttd-warga td { height: 2.2rem; }
 }
+
+/* Voting */
+.tabel-voting { table-layout: fixed; }
+.voting-opsi { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; margin-bottom: .5rem; border: 1px solid var(--ds-border-color); border-radius: .75rem; cursor: pointer; }
+.voting-opsi:has(input:checked) { border-color: var(--ds-primary); background: var(--ds-primary-bg-subtle); }

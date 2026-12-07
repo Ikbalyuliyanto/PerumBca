@@ -344,3 +344,21 @@ document.querySelectorAll('[data-menu-izin]').forEach(function (tr) {
   window.addEventListener('beforeprint', function () { if (lama === null) { lama = el.getAttribute('data-bs-theme') || 'light'; el.setAttribute('data-bs-theme', 'light'); } });
   window.addEventListener('afterprint', function () { if (lama !== null) { el.setAttribute('data-bs-theme', lama); lama = null; } });
 })();
+
+// Voting: tambah pilihan & catatkan suara warga.
+(function () {
+  var t = document.querySelector('[data-tambah-opsi]');
+  if (t) t.addEventListener('click', function () {
+    var l = document.querySelector('[data-opsi-list]'), i = l.lastElementChild.cloneNode();
+    i.value = ''; i.placeholder = 'Pilihan ' + (l.children.length + 1); l.appendChild(i); i.focus();
+  });
+  var m = document.getElementById('m-catat');
+  if (m) document.querySelectorAll('[data-catat]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      m.querySelector('form').reset();
+      m.querySelector('[name=rumahId]').value = b.getAttribute('data-catat');
+      m.querySelector('[data-catat-nama]').textContent = b.getAttribute('data-nama');
+      bootstrap.Modal.getOrCreateInstance(m).show();
+    });
+  });
+})();

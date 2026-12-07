@@ -1,0 +1,14 @@
+<%# Kartu voting di halaman warga. Parameter: votingList, token %>
+<% votingList.forEach(v => { %>
+<div class="card card-lg mb-6 <%= v.buka && !v.pilihan ? 'border-warning' : '' %>" id="voting-<%= v.id %>"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-1"><h5 class="mb-0"><i class="ti ti-clipboard-check me-1"></i><%= v.judul %></h5><%- !v.buka ? u.badge('secondary', 'Selesai') : v.pilihan ? u.badge('success', 'Sudah memilih') : u.badge('warning', v.wajib ? 'Wajib memilih' : 'Belum memilih') %></div>
+  <% if (v.keterangan) { %><p class="mb-2" style="white-space:pre-line"><%= v.keterangan %></p><% } %>
+  <% if (v.buka) { %>
+  <form method="post" action="/r/<%= token %>/voting/<%= v.id %>"><%- include('./csrf') %>
+    <div class="my-3"><% v.opsi.forEach(o => { %><label class="voting-opsi"><input class="form-check-input m-0" type="radio" name="opsiId" value="<%= o.id %>" required <%= v.pilihan === o.id ? 'checked' : '' %>><span><%= o.nama %></span></label><% }) %></div>
+    <button class="btn btn-primary w-100"><%= v.pilihan ? 'Ganti pilihan' : 'Kirim pilihan' %></button>
+    <div class="small text-secondary mt-2">Satu rumah satu suara. Bisa diganti sampai <%= u.waktu(v.selesai) %>.<%= v.rahasia ? ' Pilihan tiap rumah tidak ditampilkan.' : ' Pilihan Anda terlihat oleh pengurus.' %></div>
+  </form>
+  <% } else { %><div class="mt-3"><%- include('./voting-hasil', { hasil: v.hasil }) %></div><% } %>
+</div></div>
+<% }) %>

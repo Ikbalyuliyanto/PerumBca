@@ -5,7 +5,8 @@ const PERMISSIONS = [
   ['dashboard.lihat', 'Lihat dashboard', 'Umum'],
   ['rumah.lihat', 'Lihat data rumah & penghuni', 'Perumahan'],
   ['rumah.kelola', 'Kelola penghuni & status rumah', 'Perumahan'],
-  ['pengajuan.putuskan', 'Setujui/tolak pengajuan perubahan warga', 'Perumahan'],
+  ['voting.lihat', 'Lihat voting warga', 'Perumahan'],
+  ['voting.kelola', 'Buat & kelola voting warga', 'Perumahan'],
   ['impor.kelola', 'Impor & verifikasi data sumber', 'Perumahan'],
   ['kebijakan.lihat', 'Lihat kebijakan iuran', 'Iuran'],
   ['kebijakan.kelola', 'Kelola dana & kebijakan iuran', 'Iuran'],
@@ -31,9 +32,9 @@ const PERMISSIONS = [
 ];
 
 const ROLES = {
-  ADMIN: { nama: 'Admin Pengurus', perms: ['dashboard.lihat', 'rumah.lihat', 'rumah.kelola', 'pengajuan.putuskan', 'impor.kelola', 'kebijakan.lihat', 'kebijakan.kelola', 'tagihan.lihat', 'pembayaran.lihat', 'laporan.lihat', 'wa.kelola'] },
+  ADMIN: { nama: 'Admin Pengurus', perms: ['dashboard.lihat', 'rumah.lihat', 'rumah.kelola', 'voting.lihat', 'voting.kelola', 'impor.kelola', 'kebijakan.lihat', 'kebijakan.kelola', 'tagihan.lihat', 'pembayaran.lihat', 'laporan.lihat', 'wa.kelola'] },
   BENDAHARA: { nama: 'Bendahara', perms: ['dashboard.lihat', 'rumah.lihat', 'kebijakan.lihat', 'tagihan.lihat', 'tagihan.generate', 'pembayaran.lihat', 'pembayaran.input', 'pembayaran.verifikasi', 'ledger.lihat', 'ledger.saldo_awal', 'pengeluaran.lihat', 'pengeluaran.ajukan', 'pengeluaran.bayar', 'laporan.lihat', 'wa.kelola'] },
-  KETUA_RT: { nama: 'Ketua RT', perms: ['dashboard.lihat', 'rumah.lihat', 'pengajuan.putuskan', 'kebijakan.lihat', 'tagihan.lihat', 'pembayaran.lihat', 'ledger.lihat', 'pengeluaran.lihat', 'pengeluaran.setujui', 'laporan.lihat'] },
+  KETUA_RT: { nama: 'Ketua RT', perms: ['dashboard.lihat', 'rumah.lihat', 'voting.lihat', 'voting.kelola', 'kebijakan.lihat', 'tagihan.lihat', 'pembayaran.lihat', 'ledger.lihat', 'pengeluaran.lihat', 'pengeluaran.setujui', 'laporan.lihat'] },
   SEKRETARIS: { nama: 'Sekretaris', perms: ['dashboard.lihat', 'rumah.lihat', 'ronda.lihat', 'ronda.kelola', 'wa.kelola'] },
   WARGA: { nama: 'Warga', perms: [] },
 };

@@ -68,7 +68,7 @@ Kunci enkripsi ada di `/opt/perumbca/backup.key` (dibuat otomatis). **Simpan sal
 
 ## Pindah server (ekspor & impor semua data)
 
-Menu **Pengaturan → Ekspor & impor semua data** (khusus Super Admin). Kedua server harus memakai versi aplikasi yang sama.
+Menu **Pengaturan → Ekspor & impor semua data** (khusus Super Admin). Versi aplikasi di server baru harus sama atau lebih baru.
 
 1. Server lama: berhenti menginput, lalu ekspor. Hasilnya satu ZIP: `1-LIHAT-DATA.xlsx` (untuk dilihat, tanpa password, nomor WA disamarkan) dan `2-UNTUK-IMPOR.perumbca` (database + foto bukti, terenkripsi password).
 2. Server baru: impor ZIP itu langsung, tidak perlu dibuka dulu. Semua data server baru **diganti**. Kalau gagal di tengah, data sebelumnya tetap utuh.

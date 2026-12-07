@@ -112,6 +112,7 @@ model Rumah {
   tagihan      Tagihan[]
   pembayaran   Pembayaran[]
   pengajuan    PengajuanPerubahan[]
+  suara        VotingSuara[]
   riwayatImpor RiwayatImpor[]
   users        UserRumah[]
 
@@ -549,4 +550,44 @@ model RondaTukar {
   keShift        RondaShift @relation(fields: [keShiftId], references: [id], onDelete: Cascade)
 
   @@index([status])
+}
+
+// ───────────── Voting warga (satu rumah satu suara) ─────────────
+
+model Voting {
+  id          Int           @id @default(autoincrement())
+  judul       String
+  keterangan  String?
+  selesai     DateTime // batas memilih
+  wajib       Boolean       @default(true)
+  rahasia     Boolean       @default(true) // pilihan tiap rumah tidak ditampilkan
+  status      String        @default("DIBUKA") // DIBUKA | DITUTUP | DIBATALKAN
+  createdById Int?
+  createdAt   DateTime      @default(now())
+  opsi        VotingOpsi[]
+  suara       VotingSuara[]
+}
+
+model VotingOpsi {
+  id       Int           @id @default(autoincrement())
+  votingId Int
+  nama     String
+  urutan   Int           @default(0)
+  voting   Voting        @relation(fields: [votingId], references: [id], onDelete: Cascade)
+  suara    VotingSuara[]
+}
+
+model VotingSuara {
+  id            Int        @id @default(autoincrement())
+  votingId      Int
+  opsiId        Int
+  rumahId       Int
+  dicatatOlehId Int? // diisi bila dicatatkan pengurus (warga tanpa HP)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  voting        Voting     @relation(fields: [votingId], references: [id])
+  opsi          VotingOpsi @relation(fields: [opsiId], references: [id])
+  rumah         Rumah      @relation(fields: [rumahId], references: [id])
+
+  @@unique([votingId, rumahId])
 }

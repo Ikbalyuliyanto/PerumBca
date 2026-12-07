@@ -182,36 +182,7 @@ r.post('/rumah/:id/identitas', requireSuperAdmin, async (req, res) => {
   res.redirect(`/admin/rumah/${rumahId}`);
 });
 
-// ── Pengajuan perubahan dari warga ──
-r.get('/pengajuan', requirePerm('pengajuan.putuskan'), async (req, res) => {
-  const list = await prisma.pengajuanPerubahan.findMany({ orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], take: 100, include: { rumah: { include: { penghunian: { where: { selesai: null }, take: 1 } } } } });
-  res.render('admin/pengajuan', { title: 'Pengajuan perubahan', list });
-});
-
-r.post('/pengajuan/:id', requirePerm('pengajuan.putuskan'), async (req, res) => {
-  const pid = id(req.params.id);
-  const setuju = req.body.aksi === 'setuju';
-  await prisma.$transaction(async (tx) => {
-    const p = await tx.pengajuanPerubahan.findUnique({ where: { id: pid } });
-    if (!p || p.status !== 'PENDING') throw new AppError('Pengajuan sudah diputuskan.');
-    if (setuju) {
-      const aktif = await tx.penghunian.findFirst({ where: { rumahId: p.rumahId, selesai: null } });
-      if (p.namaBaru && (!aktif || aktif.nama !== p.namaBaru)) {
-        // Nama berubah → riwayat penghuni lama ditutup, data baru dibuat.
-        if (aktif) await tx.penghunian.update({ where: { id: aktif.id }, data: { selesai: new Date() } });
-        await tx.penghunian.create({ data: { rumahId: p.rumahId, nama: p.namaBaru, noWa: p.noWaBaru || aktif?.noWa || null, catatan: `Pengajuan warga #${p.id}` } });
-      } else if (p.noWaBaru && aktif) {
-        await tx.penghunian.update({ where: { id: aktif.id }, data: { noWa: p.noWaBaru } });
-      }
-    }
-    await tx.pengajuanPerubahan.update({ where: { id: pid }, data: { status: setuju ? 'DISETUJUI' : 'DITOLAK', diputuskanOlehId: req.user.id, diputuskanAt: new Date() } });
-  });
-  await audit(req, setuju ? 'PENGAJUAN_SETUJU' : 'PENGAJUAN_TOLAK', 'PengajuanPerubahan', pid);
-  req.flash('success', setuju ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
-  res.redirect('/admin/pengajuan');
-});
-
-// ── Impor data sumber ──
+// ── Impor ──
 r.get('/impor', requirePerm('impor.kelola'), async (req, res) => {
   const [perlu, calon, sumber] = await Promise.all([
     prisma.rumah.findMany({ where: { verifikasi: 'PERLU_VERIFIKASI' }, include: { penghunian: { where: { selesai: null }, take: 1 } }, orderBy: { noUrutSumber: 'asc' } }),

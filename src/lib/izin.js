@@ -6,6 +6,9 @@ const { PERMISSIONS } = require('../config/permissions');
 /** Samakan daftar izin di database dengan kode (saat start, seed, dan setelah impor data versi lama). */
 exports.sinkronIzin = () => prisma.$transaction(async (tx) => {
   for (const [kode, nama, grup] of PERMISSIONS) await tx.permission.upsert({ where: { kode }, update: { nama, grup }, create: { kode, nama, grup } });
+  // Menu Pengajuan Warga diganti Voting: jabatan yang dulu punya izinnya mendapat izin Voting.
+  const lama = await tx.rolePermission.findMany({ where: { permissionKode: 'pengajuan.putuskan' } });
+  await tx.rolePermission.createMany({ data: lama.flatMap((x) => ['voting.lihat', 'voting.kelola'].map((permissionKode) => ({ roleId: x.roleId, permissionKode }))), skipDuplicates: true });
   await tx.permission.deleteMany({ where: { kode: { notIn: PERMISSIONS.map((p) => p[0]) } } });
   // Aksi selalu butuh menunya: dulu Ronda bisa dibuka dengan izin kelola saja.
   const kelola = await tx.rolePermission.findMany({ where: { permissionKode: 'ronda.kelola' } });

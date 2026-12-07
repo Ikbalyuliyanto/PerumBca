@@ -213,7 +213,8 @@ exports.impor = (file, sandi) => sendiri(async () => {
     const cekHeader = async (h) => {
       if (!h?.header) throw new AppError('Isi file ekspor tidak dikenali.');
       const sini = await migrasi(db);
-      if (JSON.stringify(sini) !== JSON.stringify(h.migrasi)) throw new AppError('Versi aplikasi server lama dan server ini berbeda. Samakan dulu versi aplikasinya di kedua server, lalu ekspor ulang.');
+      // File dari versi lebih lama boleh (tabel barunya kosong); dari versi lebih baru tidak.
+      if (!Array.isArray(h.migrasi) || !h.migrasi.length || h.migrasi.length > sini.length || h.migrasi.some((m, i) => m !== sini[i])) throw new AppError('Versi aplikasi di server ini lebih lama dari file ekspornya. Perbarui dulu aplikasi di server ini.');
     };
     for await (const x of baris()) { await cekHeader(x); break; }
     if ((await db.query('SELECT 1 FROM "Rumah" LIMIT 1')).rowCount) {

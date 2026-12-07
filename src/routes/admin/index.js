@@ -43,6 +43,7 @@ r.use(require('./rumah'));
 r.use(require('./iuran'));
 r.use(require('./keuangan'));
 r.use(require('./ronda'));
+r.use(require('./voting'));
 r.get('/akun-warga', (req, res) => res.redirect('/admin/users')); // alamat lama
 r.use(require('./sistem'));
 r.use(require('./pindah'));

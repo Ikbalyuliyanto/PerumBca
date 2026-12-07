@@ -78,6 +78,17 @@ test('password salah, file terpotong, file asing, versi beda: ditolak tanpa meng
   assert.deepEqual(await potret(), awal);
 });
 
+test('file dari versi lebih lama tetap bisa diimpor', async () => {
+  const [m] = await prisma.$queryRaw`SELECT migration_name n FROM "_prisma_migrations" ORDER BY 1 DESC LIMIT 1`;
+  await prisma.$executeRaw`UPDATE "_prisma_migrations" SET finished_at = NULL WHERE migration_name = ${m.n}`;
+  let file;
+  try { ({ file } = await pindah.ekspor(SANDI)); } finally { await prisma.$executeRaw`UPDATE "_prisma_migrations" SET finished_at = now() WHERE migration_name = ${m.n}`; }
+  const awal = await potret();
+  const h = await pindah.impor(file, SANDI);
+  assert.deepEqual(await potret(), awal);
+  fs.rmSync(path.join(KERJA, h.cadangan));
+});
+
 test('gagal di tengah impor → data lama utuh', async () => {
   await prisma.user.updateMany({ where: { isSuperAdmin: true }, data: { aktif: false } });
   const { file } = await pindah.ekspor(SANDI); // tanpa Super Admin aktif: ditolak setelah semua tabel terisi

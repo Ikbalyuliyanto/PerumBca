@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<%- include('../partials/page-header', { heading: 'Voting', sub: 'Satu rumah satu suara. Warga memilih dari halamannya masing-masing.' }) %>
+  <div class="d-flex flex-wrap gap-2"><% if (user.rumahIds.length) { %><a class="btn btn-white" href="/warga"><i class="ti ti-home me-1"></i>Halaman rumah saya</a><% } %><% if (can('voting.kelola')) { %><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#m-voting"><i class="ti ti-plus me-1"></i>Buat voting</button><% } %></div>
+</div>
+<div class="card card-lg"><table class="table mb-0 table-centered table-hover table-rapat tabel-voting">
+  <thead><tr><th>Voting</th><th class="d-none d-md-table-cell" style="width:12rem">Batas memilih</th><th class="text-center" style="width:5.5rem">Suara</th><th class="d-none d-md-table-cell" style="width:14rem">Hasil</th><th style="width:6rem">Status</th></tr></thead>
+  <tbody>
+  <% list.forEach(v => { %><tr>
+    <td><a class="fw-semibold text-inherit" href="/admin/voting/<%= v.id %>"><%= v.judul %></a></td>
+    <td class="d-none d-md-table-cell text-secondary"><%= u.waktu(v.selesai) %></td>
+    <td class="text-center"><%= v.hasil.total %><% if (v.st === 'DIBUKA') { %> / <%= pemilih %><% } %></td>
+    <td class="d-none d-md-table-cell text-truncate"><%= v.st !== 'DITUTUP' ? '—' : !v.hasil.total ? 'Tidak ada suara' : v.hasil.pemenang.length > 1 ? 'Seri: ' + v.hasil.pemenang.join(', ') : v.hasil.pemenang[0] %></td>
+    <td><%- u.badge(v.st === 'DIBUKA' ? 'success' : 'secondary', v.st === 'DIBUKA' ? 'Dibuka' : v.st === 'DITUTUP' ? 'Selesai' : 'Batal') %></td>
+  </tr><% }) %>
+  <% if (!list.length) { %><tr><td colspan="5" class="text-center text-secondary py-6">Belum ada voting.</td></tr><% } %>
+  </tbody>
+</table></div>
+<% if (can('voting.kelola')) { const batas = new Date(Date.now() + 7 * 864e5 + 7 * 36e5).toISOString().slice(0, 10); %>
+<div class="modal fade" id="m-voting" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/voting"><%- include('../partials/csrf') %>
+  <div class="modal-header"><h5 class="modal-title">Buat voting</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+  <div class="modal-body">
+    <div class="mb-3"><label class="form-label" for="vj">Yang dipilih</label><input id="vj" name="judul" class="form-control" required minlength="3" maxlength="150" placeholder="mis. Pemilihan Ketua RT 2027"></div>
+    <div class="mb-3"><label class="form-label" for="vk">Penjelasan <span class="text-secondary">(opsional)</span></label><textarea id="vk" name="keterangan" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    <div class="form-label">Pilihan</div>
+    <div data-opsi-list><% ['mis. Setuju', 'mis. Tidak setuju'].forEach(p => { %><input name="opsi" class="form-control mb-2" maxlength="100" placeholder="<%= p %>" aria-label="Pilihan"><% }) %></div>
+    <button type="button" class="btn btn-link btn-sm px-0 mb-3" data-tambah-opsi><i class="ti ti-plus me-1"></i>Tambah pilihan</button>
+    <div class="row g-3 mb-3"><div class="col-7"><label class="form-label" for="vt">Batas memilih</label><input id="vt" type="date" name="tanggal" class="form-control" value="<%= batas %>" required></div><div class="col-5"><label class="form-label" for="vw">Jam (WIB)</label><input id="vw" type="time" name="jam" class="form-control" value="21:00" required></div></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="wajib" id="vwj" checked><label class="form-check-label" for="vwj">Wajib diikuti semua rumah</label></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="rahasia" id="vr" checked><label class="form-check-label" for="vr">Rahasiakan pilihan tiap rumah</label></div>
+    <div class="form-text">Pilihan dan batas waktu tidak bisa diubah setelah voting dibuka.</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Buka voting</button></div>
+</form></div></div>
+<% } %>
+<%- include('../partials/foot') %>

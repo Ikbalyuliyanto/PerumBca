@@ -112,7 +112,7 @@ test('portal warga via link: tampil, link palsu 404, tidak bocor rumah lain', as
 test('semua halaman admin & warga ter-render tanpa error (Super Admin)', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');
-  const pages = ['/admin/bayar', '/admin/bayar?f=belum', `/admin/bayar/${D.a1.id}`, '/admin/jenis-iuran', '/admin', '/admin/rumah', `/admin/rumah/${D.a1.id}`, '/admin/rumah/baru', '/admin/pengajuan', '/admin/impor', '/admin/kebijakan',
+  const pages = ['/admin/bayar', '/admin/bayar?f=belum', `/admin/bayar/${D.a1.id}`, '/admin/jenis-iuran', '/admin', '/admin/rumah', `/admin/rumah/${D.a1.id}`, '/admin/rumah/baru', '/admin/voting', '/admin/impor', '/admin/kebijakan',
     '/admin/tagihan', '/admin/tagihan?tunggakan=1', '/admin/pembayaran', '/admin/pembayaran/baru', `/admin/pembayaran/baru?rumah=${D.a1.id}`, '/admin/ledger', '/admin/pengeluaran',
     '/admin/laporan', '/admin/laporan?format=csv', '/admin/users', '/admin/roles', '/admin/audit', '/admin/wa', '/admin/pengaturan', '/akun/password', '/r/selesai'];
   for (const p of pages) {
@@ -400,6 +400,56 @@ test('buku kas: satu pembayaran ke beberapa dana tampil satu baris, jumlah tetap
   assert.ok(h.includes('Rp' + out.pembayaran.nominal.toLocaleString('id-ID')));
   const satu = (await c.req(`${url}&dana=${isi[0].danaId}`)).text;
   assert.ok(satu.includes('Rp' + isi[0].nominal.toLocaleString('id-ID'))); assert.doesNotMatch(satu, /\d dana</);
+});
+
+test('voting: satu rumah satu suara, rahasia, catat pengurus, tutup, hasil untuk warga', async () => {
+  const c = await superClient();
+  const tok = await c.csrf('/admin/voting');
+  const post = (u, form = []) => c.req(u, { method: 'POST', form: [['_csrf', tok], ...form] });
+  const ph = [];
+  for (const data of [{ rumahId: D.a1.id, nama: 'Pemilih Satu', noWa: '6281234500001' }, { rumahId: D.a2.id, nama: 'Pemilih Dua' }]) ph.push((await prisma.penghunian.create({ data })).id);
+  const isi = [['judul', 'Ketua RT Uji'], ['tanggal', '2099-01-01'], ['jam', '21:00'], ['wajib', 'on'], ['rahasia', 'on']];
+  await post('/admin/voting', [...isi, ['opsi', 'Calon A']]);
+  assert.equal(await prisma.voting.count(), 0, 'minimal dua pilihan');
+  const b = await post('/admin/voting', [...isi, ['opsi', 'Calon A'], ['opsi', 'Calon B'], ['opsi', '']]);
+  const id = Number(b.location.split('/').pop());
+  const v = await prisma.voting.findUnique({ where: { id }, include: { opsi: { orderBy: { urutan: 'asc' } } } });
+  assert.equal(v.opsi.length, 2);
+  const w = new Client();
+  const url = '/r/' + link.tokenFor(D.a1);
+  assert.match((await w.req(url)).text, /Wajib memilih/);
+  const wt = await w.csrf(url);
+  const pilih = (opsiId) => w.req(url + '/voting/' + id, { method: 'POST', form: { _csrf: wt, opsiId: String(opsiId) } });
+  const suaraA1 = () => prisma.votingSuara.findFirst({ where: { rumahId: D.a1.id } });
+  await pilih(999999);
+  assert.equal(await prisma.votingSuara.count(), 0, 'pilihan asing ditolak');
+  await pilih(v.opsi[0].id); await pilih(v.opsi[1].id);
+  assert.equal(await prisma.votingSuara.count(), 1, 'ganti pilihan tetap satu suara');
+  assert.equal((await suaraA1()).opsiId, v.opsi[1].id);
+  const page = (await w.req(url)).text;
+  assert.match(page, /Sudah memilih/); assert.doesNotMatch(page, /<.b> suara/, 'hasil belum tampil ke warga');
+  // Pengurus tidak bisa menimpa pilihan warga, tapi bisa mencatatkan yang belum.
+  const catat = (rumahId, opsiId) => post('/admin/voting/' + id + '/catat', [['rumahId', String(rumahId)], ['opsiId', String(opsiId)]]);
+  await catat(D.a1.id, v.opsi[0].id);
+  assert.equal((await suaraA1()).opsiId, v.opsi[1].id);
+  await catat(D.a2.id, v.opsi[1].id);
+  const det = (await c.req('/admin/voting/' + id)).text;
+  assert.match(det, /dicatat pengurus/); assert.match(det, /<b>2<.b> suara/);
+  assert.doesNotMatch(JSON.stringify(await prisma.auditLog.findMany({ where: { aksi: { in: ['VOTING_PILIH', 'VOTING_CATAT'] } } })), /opsi/i, 'pilihan tidak bocor ke audit');
+  await post('/admin/voting/' + id + '/hapus');
+  assert.ok(await prisma.voting.findUnique({ where: { id } }), 'sudah ada suara: tidak bisa dihapus');
+  await prisma.votingSuara.deleteMany({ where: { rumahId: D.a1.id } });
+  await post('/admin/voting/' + id + '/ingatkan'); await post('/admin/voting/' + id + '/ingatkan');
+  assert.equal(await prisma.waPesan.count({ where: { jenis: 'VOTING' } }), 1, 'hanya yang belum memilih, sekali sehari');
+  await pilih(v.opsi[1].id);
+  await post('/admin/voting/' + id + '/tutup');
+  await pilih(v.opsi[0].id);
+  assert.equal((await suaraA1()).opsiId, v.opsi[1].id, 'sudah ditutup');
+  assert.match((await w.req(url)).text, /<b>2<.b> suara/);
+  assert.match((await c.req('/admin/voting')).text, /Calon B/);
+  await prisma.votingSuara.deleteMany(); await prisma.voting.deleteMany();
+  await prisma.waPesan.deleteMany({ where: { jenis: 'VOTING' } });
+  await prisma.penghunian.deleteMany({ where: { id: { in: ph } } });
 });
 
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {

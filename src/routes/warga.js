@@ -18,6 +18,7 @@ const { requireLogin } = require('../middleware/auth');
 const { kirim } = require('./files');
 const cepat = require('../modules/keuangan/bayarCepat');
 const ronda = require('../modules/ronda/service');
+const voting = require('../modules/voting/service');
 const rlink = require('../modules/ronda/link');
 const { periodeNow } = require('../lib/util');
 
@@ -43,11 +44,11 @@ async function ringkasanPublik() {
 
 r.get('/r/:token', resolve, async (req, res) => {
   const rumah = req.rumah;
-  const [tg, penghuni, riwayat, pengajuan, s, publik] = await Promise.all([
+  const [tg, penghuni, riwayat, votingList, s, publik] = await Promise.all([
     iuran.tunggakanRumah(rumah.id),
     prisma.penghunian.findFirst({ where: { rumahId: rumah.id, selesai: null }, orderBy: { mulai: 'desc' } }),
     prisma.pembayaran.findMany({ where: { rumahId: rumah.id }, orderBy: { createdAt: 'desc' }, take: 24 }),
-    prisma.pengajuanPerubahan.findFirst({ where: { rumahId: rumah.id, status: 'PENDING' } }),
+    voting.untukRumah(rumah.id),
     settings.all(),
     ringkasanPublik(),
   ]);
@@ -71,7 +72,7 @@ r.get('/r/:token', resolve, async (req, res) => {
     rondaList.push({ nama: a.nama, penasihat: a.penasihat, url: `/ronda/${rlink.tokenFor(a)}`, tugas });
   }
   res.render('warga/rumah', { title: `Iuran ${rumah.kode}`, rumah, tg, penghuni, riwayat, s, publik, midtransOn: config.midtransEnabled,
-    tahun, tahunIni, jenis, grid, statusKini, wajib, rondaList });
+    tahun, tahunIni, jenis, grid, statusKini, wajib, rondaList, votingList });
 });
 
 r.post('/r/:token/transfer', resolve, upload.single('bukti'), verifyCsrf, async (req, res) => {
@@ -103,16 +104,10 @@ r.post('/r/:token/profil', resolve, async (req, res) => {
   res.redirect(`/r/${req.params.token}`);
 });
 
-r.post('/r/:token/pengajuan', resolve, async (req, res) => {
-  const body = z.object({ nama: z.string().trim().max(100).optional(), noWa: z.string().trim().max(20).optional(), alasan: z.string().trim().max(300).optional() }).parse(req.body);
-  const noWa = body.noWa ? normWa(body.noWa) : null;
-  if (body.noWa && !noWa) throw new AppError('Nomor WhatsApp tidak valid.');
-  if (!body.nama && !noWa) throw new AppError('Isi nama atau nomor WhatsApp baru.');
-  const ada = await prisma.pengajuanPerubahan.findFirst({ where: { rumahId: req.rumah.id, status: 'PENDING' } });
-  if (ada) throw new AppError('Masih ada pengajuan yang menunggu keputusan pengurus.');
-  const p = await prisma.pengajuanPerubahan.create({ data: { rumahId: req.rumah.id, namaBaru: body.nama || null, noWaBaru: noWa, alasan: body.alasan || null } });
-  await audit(req, 'PENGAJUAN_PERUBAHAN', 'PengajuanPerubahan', p.id, { rumah: req.rumah.kode });
-  req.flash('success', 'Pengajuan terkirim. Menunggu persetujuan pengurus.');
+r.post('/r/:token/voting/:id', resolve, async (req, res) => {
+  const v = await voting.pilih(Number(req.params.id) || 0, req.rumah.id, Number(req.body.opsiId) || 0);
+  await audit(req, 'VOTING_PILIH', 'Voting', v.id, { rumah: req.rumah.kode }); // pilihannya sengaja tidak dicatat
+  req.flash('success', 'Pilihan Anda tersimpan. Terima kasih.');
   res.redirect(`/r/${req.params.token}`);
 });
 
