@@ -17,6 +17,7 @@ const DEFAULTS = {
   midtrans_fee_persen: '0',
   komponen_impor: 'SAMPAH',
   mulai_pembukuan: '2027-01',
+  bayar_ceklis: 'false', // Bayar Iuran: lunaskan banyak rumah sekaligus lewat centang
 };
 exports.DEFAULTS = DEFAULTS;
 exports.all = async () => {

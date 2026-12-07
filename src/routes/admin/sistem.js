@@ -172,7 +172,16 @@ r.post('/wa/:id/:aksi', requirePerm('wa.kelola'), async (req, res) => {
 
 // ── Pengaturan (Super Admin) ──
 r.get('/pengaturan', requireSuperAdmin, async (req, res) => {
-  res.render('admin/pengaturan', { title: 'Pengaturan', s: await settings.all(), keys: Object.keys(settings.DEFAULTS) });
+  res.render('admin/pengaturan', { title: 'Pengaturan', s: await settings.all(), keys: Object.keys(settings.DEFAULTS).filter((k) => k !== 'bayar_ceklis') });
+});
+
+// Tombol aktif/nonaktif fitur bayar berdasarkan ceklis di halaman Bayar Iuran.
+r.post('/pengaturan/bayar-ceklis', requireSuperAdmin, async (req, res) => {
+  const aktif = req.body.aktif === 'true';
+  await settings.set('bayar_ceklis', String(aktif));
+  await audit(req, 'PENGATURAN_UBAH', 'Pengaturan', null, { bayar_ceklis: String(aktif) });
+  req.flash('success', `Bayar berdasarkan ceklis ${aktif ? 'diaktifkan' : 'dinonaktifkan'}.`);
+  res.redirect('/admin/pengaturan');
 });
 
 r.post('/pengaturan', requireSuperAdmin, async (req, res) => {

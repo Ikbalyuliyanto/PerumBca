@@ -253,6 +253,25 @@ test('jenis iuran: ganti nama saja tetap bisa walau tagihan sudah dibayar', asyn
   await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2094-01' } } });
 });
 
+test('bayar ceklis: bawaan nonaktif & ditolak server, muncul setelah diaktifkan di Pengaturan', async () => {
+  const c = await superClient();
+  await iuran.generateTagihan('2093-01');
+  const url = '/admin/bayar?periode=2093-01';
+  const tg = await prisma.tagihan.findFirst({ where: { periode: '2093-01' } });
+  const bayar = async () => c.req('/admin/bayar/semua', { method: 'POST', form: { _csrf: await c.csrf('/admin/pengaturan'), periode: '2093-01', rumah: String(tg.rumahId) } });
+  const terbayar = async () => (await prisma.tagihan.findUnique({ where: { id: tg.id } })).terbayar;
+  assert.doesNotMatch((await c.req(url)).text, /Lunaskan yang dicentang|name="rumah"/);
+  await bayar();
+  assert.equal(await terbayar(), 0);
+  const set = async (aktif) => c.req('/admin/pengaturan/bayar-ceklis', { method: 'POST', form: { _csrf: await c.csrf('/admin/pengaturan'), aktif } });
+  await set('true');
+  const page = (await c.req(url)).text;
+  assert.match(page, /Lunaskan yang dicentang/); assert.match(page, /name="rumah"/);
+  await set('false');
+  assert.doesNotMatch((await c.req(url)).text, /Lunaskan yang dicentang|name="rumah"/);
+  await prisma.tagihan.deleteMany({ where: { periode: '2093-01' } });
+});
+
 test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');

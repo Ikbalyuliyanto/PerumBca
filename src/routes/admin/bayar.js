@@ -30,11 +30,12 @@ r.get('/bayar', requirePerm('pembayaran.input', 'tagihan.lihat'), async (req, re
     lunas: data.rumah.filter((x) => !x.bebas && x.sisa === 0).length,
     sisa: data.rumah.reduce((s, x) => s + (x.bebas ? 0 : x.sisa), 0),
   };
-  res.render('admin/bayar', { title: 'Bayar Iuran', periode, jenis: data.jenis, list, ring, prev: addPeriode(periode, -1), next: addPeriode(periode, 1) });
+  res.render('admin/bayar', { title: 'Bayar Iuran', periode, jenis: data.jenis, list, ring, bayarCeklis: (await settings.get('bayar_ceklis')) === 'true', prev: addPeriode(periode, -1), next: addPeriode(periode, 1) });
 });
 
 // Bayar semua jenis iuran untuk satu atau banyak rumah sekaligus.
 r.post('/bayar/semua', requirePerm('pembayaran.input'), async (req, res) => {
+  if ((await settings.get('bayar_ceklis')) !== 'true') throw new AppError('Fitur bayar berdasarkan ceklis sedang nonaktif. Aktifkan dulu di Pengaturan.', 403);
   const periode = String(req.body.periode || '');
   const ids = [].concat(req.body.rumah || []).map(Number).filter(Boolean);
   if (!ids.length) throw new AppError('Pilih minimal satu rumah.');
