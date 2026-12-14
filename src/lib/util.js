@@ -22,6 +22,7 @@ exports.addPeriode = (p, n) => {
   return `${y}-${String(m).padStart(2, '0')}`;
 };
 exports.tanggal = (d) => d ? new Date(d).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+exports.tanggalPanjang = (d) => d ? new Date(d).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' }) : '-';
 exports.waktu = (d) => d ? new Date(d).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '-';
 exports.randomToken = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 exports.sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');

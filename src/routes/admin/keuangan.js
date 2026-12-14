@@ -1,6 +1,7 @@
 'use strict';
 // Pembayaran, kuitansi, buku kas, pengeluaran, laporan.
 const express = require('express');
+const { dataKuitansi } = require('../../modules/keuangan/kuitansi');
 const { z } = require('zod');
 const prisma = require('../../lib/prisma');
 const settings = require('../../lib/settings');
@@ -89,9 +90,9 @@ r.post('/pembayaran/:id/batal', requirePerm('pembayaran.koreksi'), async (req, r
 });
 
 r.get('/kuitansi/:id', requirePerm('pembayaran.lihat'), async (req, res) => {
-  const p = await prisma.pembayaran.findUnique({ where: { id: Number(req.params.id) || 0 }, include: { rumah: true, alokasi: { include: { tagihanItem: { include: { tagihan: true } } } } } });
-  if (!p || p.status !== 'DIPOSTING') throw new AppError('Kuitansi hanya untuk pembayaran terposting.', 404);
-  res.render('kuitansi', { title: `Kuitansi ${p.nomor}`, p, s: await settings.all() });
+  const k = await dataKuitansi(req.params.id);
+  if (!k) throw new AppError('Kuitansi hanya untuk pembayaran terposting.', 404);
+  res.render('kuitansi', { title: `Kuitansi ${k.p.nomor}`, ...k, s: await settings.all() });
 });
 
 // ── Buku kas ──

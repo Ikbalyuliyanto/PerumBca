@@ -15,18 +15,29 @@
     <div class="form-check ms-2"><input class="form-check-input" type="checkbox" name="tunggakan" value="1" id="f-tung" <%= query.tunggakan ? 'checked' : '' %>><label class="form-check-label" for="f-tung">Semua tunggakan</label></div>
     <button class="btn btn-white btn-sm">Tampilkan</button>
   </form>
-  <div class="table-responsive">
-    <table class="table text-nowrap mb-0 table-centered table-hover">
-      <thead><tr><th>Bulan</th><th>Rumah</th><th>Penghuni</th><th class="text-end">Tagihan</th><th class="text-end">Sisa</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-      <% list.forEach(t => { %>
-        <tr><td><%= u.periodeLabel(t.periode) %></td><td><a href="/admin/rumah/<%= t.rumahId %>" class="fw-bold text-inherit"><%= t.rumah.kode %></a></td><td><%= t.rumah.penghunian[0]?.nama || '—' %></td>
-          <td class="text-end money"><%= u.rupiah(t.total) %></td><td class="text-end money"><%= u.rupiah(t.total - t.terbayar) %></td><td><%- u.badgeIuran(t.status) %></td>
-          <td class="text-end"><% if (can('pembayaran.input') && ['BELUM','SEBAGIAN'].includes(t.status)) { %><a class="btn btn-white btn-sm" href="/admin/bayar/<%= t.rumahId %>">Bayar</a><% } %></td></tr>
-      <% }) %>
-      <% if (!list.length) { %><tr><td colspan="7" class="text-center text-secondary py-6">Tidak ada tagihan.</td></tr><% } %>
-      </tbody>
-    </table>
+  <% const separuh = Math.ceil(list.length / 2), bagian = list.length ? [list.slice(0, separuh), list.slice(separuh)].filter(b => b.length) : []; %>
+  <% if (!list.length) { %><div class="text-center text-secondary py-6 border-top">Tidak ada tagihan.</div><% } %>
+  <div class="row g-0">
+  <% bagian.forEach((isi, i) => { %>
+    <div class="col-xl-6 <%= i ? 'border-start-xl' : '' %>">
+      <div class="table-responsive">
+        <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
+          <thead><tr><th class="ps-4">Rumah</th><th>Penghuni</th><th class="text-end">Sisa</th><th>Status</th><th class="pe-4"></th></tr></thead>
+          <tbody>
+          <% isi.forEach(t => { %>
+            <tr>
+              <td class="ps-4"><a href="/admin/rumah/<%= t.rumahId %>" class="fw-bold text-inherit"><%= t.rumah.kode %></a><% if (query.tunggakan) { %> <span class="small text-secondary"><%= u.periodeLabel(t.periode) %></span><% } %></td>
+              <td class="text-truncate" style="max-width:10rem"><%= t.rumah.penghunian[0]?.nama || '—' %></td>
+              <td class="text-end money" <% if (t.terbayar > 0) { %>data-bs-toggle="tooltip" title="dari <%= u.rupiah(t.total) %>"<% } %>><%= u.rupiah(t.total - t.terbayar) %></td>
+              <td><%- u.badgeIuran(t.status) %></td>
+              <td class="text-end pe-4"><% if (can('pembayaran.input') && ['BELUM','SEBAGIAN'].includes(t.status)) { %><a class="btn btn-white btn-sm" href="/admin/bayar/<%= t.rumahId %>">Bayar</a><% } %></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% }) %>
   </div>
 </div>
 <% if (can('tagihan.generate')) { %>

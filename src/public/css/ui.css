@@ -36,13 +36,13 @@ summary::-webkit-details-marker { display: none; }
 @media print { #miniSidebar, .navbar-glass, footer, .no-print { display: none !important; } #content { margin: 0 !important; } }
 
 /* Tabel rapat: lebih banyak rumah terlihat tanpa scroll (Bayar Iuran, Data Warga) */
-.table-rapat > :not(caption) > * > * { padding: .3rem .6rem; font-size: .875rem; }
-.table-rapat > thead > tr > th { padding-top: .5rem; padding-bottom: .5rem; font-size: .75rem; }
-.table-rapat .btn-sm { padding: .1rem .5rem; font-size: .8rem; line-height: 1.4; }
+.table-rapat > :not(caption) > * > * { padding: .18rem .5rem; font-size: .84rem; line-height: 1.35; }
+.table-rapat > thead > tr > th { padding-top: .35rem; padding-bottom: .35rem; font-size: .72rem; }
+.table-rapat .btn-sm { padding: .05rem .45rem; font-size: .78rem; line-height: 1.3; }
 .table-rapat .badge { padding: .25em .5em; font-size: .72rem; }
 .table-rapat .form-check-input { margin-top: 0; }
-.table-rapat .ikon-status { font-size: 1.2rem; line-height: 1; cursor: default; }
-.table-rapat .btn-ikon { font-size: 1.05rem; padding: .15rem .5rem; }
+.table-rapat .ikon-status { font-size: 1.05rem; line-height: 1; cursor: default; }
+.table-rapat .btn-ikon { font-size: .95rem; padding: .05rem .4rem; }
 
 /* Cetak laporan tahunan */
 @media print {

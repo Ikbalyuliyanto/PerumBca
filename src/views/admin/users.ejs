@@ -5,8 +5,10 @@
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-user-baru"><i class="ti ti-user-plus me-1"></i>Akun baru</button>
   </div>
 </div>
-<% const bagi = Math.ceil(list.length / 2); const parts = list.length > 8 ? [list.slice(0, bagi), list.slice(bagi)] : [list]; const jabatan = (us) => us.roles.filter(r => r.role.kode !== 'WARGA'); %>
-<div class="d-flex mb-4 flex-wrap justify-content-between align-items-center gap-3">
+<% // Kartu 1: yang menjabat; kartu 2 & 3: warga dibagi dua.
+   const pengurus = list.filter(x => x.pengurus), warga = list.filter(x => !x.pengurus), bagi = Math.ceil(warga.length / 2);
+   const parts = [['Pengurus', pengurus], ['Warga', warga.slice(0, bagi)], ['Warga', warga.slice(bagi)]].filter(([, rows]) => rows.length); const jabatan = (us) => us.roles.filter(r => r.role.kode !== 'WARGA'); %>
+<div class="d-flex mb-3 flex-wrap justify-content-between align-items-center gap-2">
   <ul class="nav nav-pills gap-1">
     <% [['', 'Semua', counts.semua], ['pengurus', 'Pengurus', counts.pengurus], ['warga', 'Warga', counts.warga], ['nonaktif', 'Tidak aktif', counts.nonaktif]].forEach(([k, l, n]) => { %><li class="nav-item"><a class="nav-link py-1 px-3 <%= (query.f || '') === k ? 'active' : '' %>" href="?f=<%= k %>"><%= l %> <span class="opacity-75 small"><%= n %></span></a></li><% }) %>
   </ul>
@@ -14,9 +16,11 @@
     <input name="q" value="<%= query.q || '' %>" class="form-control form-control-sm" placeholder="Cari blok / nama" style="width:180px"><button class="btn btn-white btn-sm" aria-label="Cari"><i class="ti ti-search"></i></button></form>
 </div>
 
-<div class="row g-4">
-<% parts.forEach(rows => { %>
-  <div class="<%= parts.length > 1 ? 'col-xl-6' : 'col-12' %>"><div class="card card-lg h-100"><div class="table-responsive">
+<div class="row g-3">
+<% parts.forEach(([judul, rows]) => { %>
+  <div class="<%= parts.length > 2 ? 'col-xl-4' : parts.length > 1 ? 'col-xl-6' : 'col-12' %>"><div class="card h-100">
+    <div class="px-3 py-2 border-bottom small fw-semibold text-secondary text-uppercase"><%= judul %> <span class="fw-normal">(<%= judul === 'Pengurus' ? pengurus.length : warga.length %>)</span></div>
+    <div class="table-responsive">
     <table class="table text-nowrap mb-0 table-centered table-hover table-rapat">
       <thead><tr><th>Username</th><th>Nama</th><th class="d-none d-sm-table-cell">Jabatan</th><th class="text-center">Status</th><th class="text-end">Aksi</th></tr></thead>
       <tbody>

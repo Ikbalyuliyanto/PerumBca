@@ -19,7 +19,8 @@ const r = express.Router();
 // ── Akun ──
 r.get('/users', requirePerm('user.kelola'), async (req, res) => {
   const [users, roles, rumah] = await Promise.all([
-    prisma.user.findMany({ include: { roles: { include: { role: true } }, rumah: true } }),
+    // Super Admin (khusus programmer) tidak pernah tampil di daftar akun.
+    prisma.user.findMany({ where: { isSuperAdmin: false }, include: { roles: { include: { role: true } }, rumah: true } }),
     prisma.role.findMany({ orderBy: { id: 'asc' } }),
     akun.daftarRumah(),
   ]);
@@ -167,8 +168,9 @@ r.post('/roles/:id/hapus', requireSuperAdmin, async (req, res) => {
 r.get('/audit', requirePerm('audit.lihat'), async (req, res) => {
   const where = { ...(req.query.entitas ? { entitas: req.query.entitas } : {}), ...(req.query.aksi ? { aksi: req.query.aksi } : {}) };
   const list = await prisma.auditLog.findMany({ where, orderBy: { id: 'desc' }, take: 300 });
-  const users = await prisma.user.findMany({ select: { id: true, username: true } });
-  res.render('admin/audit', { title: 'Audit log', list, userMap: Object.fromEntries(users.map((u) => [u.id, u.username])) });
+  const users = await prisma.user.findMany({ select: { id: true, username: true, isSuperAdmin: true } });
+  // Selain Super Admin sendiri, aksi Super Admin tercatat sebagai "Sistem".
+  res.render('admin/audit', { title: 'Audit log', list, userMap: Object.fromEntries(users.map((u) => [u.id, u.isSuperAdmin && !req.user.isSuperAdmin ? 'Sistem' : u.username])) });
 });
 
 // ── WhatsApp ──

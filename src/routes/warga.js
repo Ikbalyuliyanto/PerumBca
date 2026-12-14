@@ -1,6 +1,7 @@
 'use strict';
 // Portal warga lewat link rahasia /r/<token> (tanpa login) dan akun warga (/warga).
 const express = require('express');
+const { dataKuitansi } = require('../modules/keuangan/kuitansi');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const settings = require('../lib/settings');
@@ -128,9 +129,9 @@ r.post('/r/:token/voting/:id', resolve, async (req, res) => {
 });
 
 r.get('/r/:token/kuitansi/:id', resolve, async (req, res) => {
-  const p = await prisma.pembayaran.findFirst({ where: { id: Number(req.params.id) || 0, rumahId: req.rumah.id }, include: { rumah: true, alokasi: { include: { tagihanItem: { include: { tagihan: true } } } } } });
-  if (!p || p.status !== 'DIPOSTING') throw new AppError('Kuitansi tidak ditemukan.', 404);
-  res.render('kuitansi', { title: `Kuitansi ${p.nomor}`, p, s: await settings.all() });
+  const k = await dataKuitansi(req.params.id, { rumahId: req.rumah.id });
+  if (!k) throw new AppError('Kuitansi tidak ditemukan.', 404);
+  res.render('kuitansi', { title: `Kuitansi ${k.p.nomor}`, ...k, s: await settings.all() });
 });
 
 r.get('/r/:token/file/:id', resolve, async (req, res) => {

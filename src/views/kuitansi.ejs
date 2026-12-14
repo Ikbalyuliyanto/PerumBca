@@ -1,24 +1,59 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title><%= title %></title>
-<link rel="stylesheet" href="/static/dasher/css/theme.min.css"><link rel="stylesheet" href="/static/css/ui.css?v=<%= locals.v %>"></head>
-<body class="bg-white">
-<div class="container py-4" style="max-width:640px">
-  <div class="d-flex justify-content-between align-items-start border-bottom pb-2 mb-3">
-    <div><h1 class="h5 m-0">KUITANSI PEMBAYARAN IURAN</h1><div class="small text-muted"><%= s.nama_perumahan %></div></div>
-    <div class="text-end small"><b><%= p.nomor %></b><br><%= u.waktu(p.tanggal) %></div>
-  </div>
-  <table class="table table-sm"><tbody>
-    <tr><th style="width:35%">Rumah</th><td><%= p.rumah.kode %></td></tr>
-    <tr><th>Metode</th><td><%= p.metode %></td></tr>
-    <tr><th>Jumlah</th><td class="fw-bold money"><%= u.rupiah(p.nominal) %></td></tr>
-  </tbody></table>
-  <h2 class="h6">Rincian</h2>
-  <table class="table table-sm small"><thead><tr><th>Periode</th><th>Komponen</th><th class="text-end">Nominal</th></tr></thead><tbody>
-    <% p.alokasi.forEach(a => { %><tr><td><%= u.periodeLabel(a.tagihanItem.tagihan.periode) %></td><td><%= a.tagihanItem.nama %></td><td class="text-end money"><%= u.rupiah(a.nominal) %></td></tr><% }) %>
-  </tbody></table>
-  <p class="small text-muted">Kuitansi ini dibuat otomatis oleh sistem dan sah tanpa tanda tangan.</p>
-  <button class="btn btn-white btn-sm no-print" data-print>Cetak</button>
+<link rel="stylesheet" href="/static/dasher/css/theme.min.css"><link rel="stylesheet" href="/static/css/ui.css?v=<%= locals.v %>">
+<style>
+  body { background: #eef1f4; }
+  .kw { max-width: 760px; margin: 1.5rem auto; background: #fff; border: 1px solid #c9d3dd; padding: 1.5rem 2rem 1.75rem; color: #1f2d3d; font-family: Georgia, 'Times New Roman', serif; }
+  .kw h1 { text-align: center; font-weight: 700; letter-spacing: .04em; color: #1c3a5e; font-size: 1.9rem; margin: 0 0 .15rem; }
+  .kw .sub { text-align: center; font-size: .9rem; color: #5b6b7b; margin-bottom: .5rem; }
+  .kw .garis { border-top: 3px double #8a9bb0; margin: .6rem 0 1rem; }
+  .kw .baris { display: grid; grid-template-columns: 11rem 1rem 1fr; align-items: start; padding: .2rem 0; }
+  .kw .baris.jarak { margin-top: .7rem; }
+  .kw .isi-bg { background: #e8eef5; padding: .25rem .75rem; }
+  .kw .terbilang { font-style: italic; }
+  .kw .nominal .lbl { font-weight: 700; }
+  .kw .nominal .isi-bg { font-size: 1.6rem; font-weight: 700; padding: .3rem .75rem; }
+  .kw .ttd { display: flex; justify-content: flex-end; margin-top: 1rem; }
+  .kw .ttd > div { text-align: center; min-width: 14rem; }
+  .kw .ttd .ruang { height: 4.5rem; }
+  .kw .ttd .nama { font-weight: 700; text-decoration: underline; }
+  .kw .catatan { font-family: system-ui, sans-serif; font-size: .75rem; color: #7b8794; margin-top: 1rem; }
+  @media (max-width: 576px) {
+    .kw { padding: 1rem; margin: 0; border: 0; }
+    .kw h1 { font-size: 1.35rem; }
+    .kw .baris { grid-template-columns: 1fr; }
+    .kw .baris > span:nth-child(2) { display: none; }
+    .kw .baris > span:first-child { font-size: .8rem; color: #5b6b7b; }
+  }
+  @media print { body { background: #fff; } .kw { margin: 0 auto; } }
+</style></head>
+<body>
+<div class="kw">
+  <h1>KUITANSI PEMBAYARAN</h1>
+  <div class="sub"><%= s.nama_perumahan %></div>
+  <div class="garis"></div>
+
+  <div class="baris"><span>No. Kuitansi</span><span>:</span><span><%= p.nomor %></span></div>
+  <div class="baris"><span>Tanggal</span><span>:</span><span><%= u.tanggalPanjang(p.tanggal) %></span></div>
+
+  <div class="baris jarak"><span>Telah Diterima Dari</span><span>:</span><span><%= dari %></span></div>
+  <div class="baris"><span>Uang Sejumlah</span><span>:</span><span class="isi-bg terbilang"><%= terbilang %></span></div>
+  <div class="baris"><span>Untuk Pembayaran</span><span>:</span><span><%= untuk %> (<%= u.METODE ? (u.METODE[p.metode] || p.metode) : p.metode %>)</span></div>
+
+  <div class="baris jarak nominal"><span class="lbl">Nominal</span><span>:</span><span class="isi-bg money"><%= u.rupiah(p.nominal) %>,-</span></div>
+
+  <div class="garis"></div>
+  <div class="ttd"><div>
+    <div><%= u.tanggalPanjang(p.tanggal) %></div>
+    <div>Penerima Uang,</div>
+    <div class="ruang"></div>
+    <div class="nama"><%= penerima %></div>
+    <div><%= s.nama_perumahan %></div>
+  </div></div>
+
+  <div class="catatan">Kuitansi ini dibuat otomatis oleh sistem dan sah tanpa tanda tangan.</div>
+  <div class="text-center mt-3 no-print"><button class="btn btn-white btn-sm" data-print><i class="ti ti-printer me-1"></i>Cetak</button></div>
 </div>
 <script src="/static/js/print.js?v=<%= locals.v %>"></script>
 </body></html>

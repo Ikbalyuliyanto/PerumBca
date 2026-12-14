@@ -1,15 +1,11 @@
 'use strict';
 // Rumah, penghuni, status, pengajuan perubahan, impor data.
-const fs = require('fs');
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../../lib/prisma');
-const settings = require('../../lib/settings');
 const { AppError, normWa, isPeriode, periodeNow, rupiah } = require('../../lib/util');
 const { audit } = require('../../lib/audit');
 const { requirePerm, requireSuperAdmin } = require('../../middleware/auth');
-const { uploadCsv } = require('../../middleware/upload');
-const { verifyCsrf } = require('../../middleware/csrf');
 const iuran = require('../../modules/iuran/service');
 const impor = require('../../modules/impor/service');
 const link = require('../../modules/warga/link');
@@ -180,55 +176,6 @@ r.post('/rumah/:id/identitas', requireSuperAdmin, async (req, res) => {
   await audit(req, 'UBAH_IDENTITAS_RUMAH', 'Rumah', rumahId, { sebelum: lama.kode, sesudah: blokKode + nomor, aktif: b.aktif === 'on' });
   req.flash('success', 'Identitas rumah diperbarui.');
   res.redirect(`/admin/rumah/${rumahId}`);
-});
-
-// ── Impor ──
-r.get('/impor', requirePerm('impor.kelola'), async (req, res) => {
-  const [perlu, calon, sumber] = await Promise.all([
-    prisma.rumah.findMany({ where: { verifikasi: 'PERLU_VERIFIKASI' }, include: { penghunian: { where: { selesai: null }, take: 1 } }, orderBy: { noUrutSumber: 'asc' } }),
-    prisma.$queryRaw`
-      SELECT ri.id, ri.periode, ri."kodeKomponen", ri.verifikasi, r.kode, r.id AS "rumahId"
-      FROM "RiwayatImpor" ri JOIN "Rumah" r ON r.id = ri."rumahId"
-      LEFT JOIN LATERAL (SELECT kondisi FROM "StatusRumah" WHERE "rumahId" = r.id AND "berlakuMulai" <= ri.periode ORDER BY "berlakuMulai" DESC LIMIT 1) s ON true
-      WHERE ri.terbayar = false AND ri.keputusan IS NULL AND COALESCE(s.kondisi,'AKTIF') = 'AKTIF' AND ri.periode <= ${periodeNow()}
-      ORDER BY r."noUrutSumber" NULLS LAST, ri.periode`,
-    prisma.riwayatImpor.groupBy({ by: ['sumber'], _count: true }),
-  ]);
-  res.render('admin/impor', { title: 'Impor & verifikasi data', perlu, calon, sumber, komponenDefault: await settings.get('komponen_impor') });
-});
-
-r.post('/impor', requirePerm('impor.kelola'), uploadCsv.single('csv'), verifyCsrf, async (req, res) => {
-  if (!req.file) throw new AppError('Pilih file CSV.');
-  const text = fs.readFileSync(req.file.path, 'utf8');
-  fs.unlinkSync(req.file.path);
-  const tahun = Number(req.body.tahun);
-  if (!(tahun >= 2000 && tahun <= 2100)) throw new AppError('Tahun tidak valid.');
-  const komponen = String(req.body.komponen || 'SAMPAH').toUpperCase();
-  const sumber = String(req.body.sumber || `sheet-${tahun}`).slice(0, 50);
-  const hasil = await impor.imporCsv(text, { tahun, komponen, sumber, userId: req.user.id });
-  await audit(req, 'IMPOR_CSV', 'Rumah', null, { sumber, ...hasil });
-  req.flash(hasil.error.length ? 'warning' : 'success', `Impor selesai: ${hasil.rumahBaru} rumah baru, ${hasil.rumahAda} sudah ada, ${hasil.penghuni} penghuni, ${hasil.riwayat} riwayat bulan, ${hasil.perluVerifikasi} perlu verifikasi.${hasil.error.length ? ' Error: ' + hasil.error.join('; ') : ''}`);
-  res.redirect('/admin/impor');
-});
-
-r.post('/impor/keputusan', requirePerm('impor.kelola'), async (req, res) => {
-  const ids = [].concat(req.body.ids || []).map(Number).filter(Boolean);
-  const aksi = req.body.aksi;
-  if (!ids.length) throw new AppError('Pilih minimal satu baris.');
-  if (!['tunggakan', 'abaikan', 'lunas'].includes(aksi)) throw new AppError('Aksi tidak valid.');
-  let n = 0;
-  for (const rid of ids) {
-    await prisma.$transaction(async (tx) => {
-      const ri = await tx.riwayatImpor.findUnique({ where: { id: rid } });
-      if (!ri || ri.keputusan) return;
-      if (aksi === 'tunggakan') await iuran.buatTagihanKomponen(ri.rumahId, ri.periode, [ri.kodeKomponen], tx);
-      await tx.riwayatImpor.update({ where: { id: rid }, data: aksi === 'lunas' ? { terbayar: true, keputusan: 'DIKOREKSI_LUNAS' } : { keputusan: aksi === 'tunggakan' ? 'DIJADIKAN_TUNGGAKAN' : 'DIABAIKAN' } });
-      n++;
-    });
-  }
-  await audit(req, 'KEPUTUSAN_IMPOR', 'RiwayatImpor', null, { ids, aksi });
-  req.flash('success', `${n} baris diproses (${aksi}).`);
-  res.redirect('/admin/impor');
 });
 
 module.exports = r;
