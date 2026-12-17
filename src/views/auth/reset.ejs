@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= title %> · <%= appName %></title>
+  <link rel="icon" type="image/svg+xml" href="/static/dasher/img/logo-icon.svg">
+  <script src="/static/dasher/js/color-modes.js"></script>
+  <link rel="stylesheet" href="/static/dasher/css/icons.css?v=<%= locals.v %>">
+  <link rel="stylesheet" href="/static/dasher/css/theme.min.css">
+</head>
+<body>
+<main class="d-flex flex-column justify-content-center min-vh-100 py-6">
+  <section class="container">
+    <div class="text-center mb-8">
+      <a href="/" class="fs-2 fw-bold d-flex align-items-center gap-2 justify-content-center mb-6 text-inherit"><img src="/static/dasher/img/logo-icon.svg" alt=""><span>Iuran BCA</span></a>
+      <h1 class="mb-1">Selamat datang</h1>
+      <p class="mb-0 text-secondary">Masuk untuk mengelola iuran Perumahan Bumi Cikarang Asri</p>
+    </div>
+    <div class="row justify-content-center">
+      <div class="col-xl-4 col-lg-5 col-md-7 col-12">
+        <div class="card card-lg mb-6">
+          <div class="card-body p-6">
+            <h2 class="h4 mb-3">Password baru</h2>
+            <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+            <form method="post">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="mb-3"><label for="baru" class="form-label">Password baru</label><input id="baru" name="baru" type="password" minlength="6" class="form-control" required autofocus autocomplete="new-password"></div>
+              <div class="mb-4"><label for="ulang" class="form-label">Ulangi password</label><input id="ulang" name="ulang" type="password" minlength="6" class="form-control" required autocomplete="new-password"></div>
+              <div class="d-grid"><button class="btn btn-primary">Simpan password</button></div>
+            </form>
+          </div>
+        </div>
+        <p class="text-center small text-secondary">Warga: buka link tagihan yang dikirim lewat WhatsApp, tidak perlu login.</p>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

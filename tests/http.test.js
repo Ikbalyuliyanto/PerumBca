@@ -58,6 +58,16 @@ test('POST tanpa token CSRF ditolak', async () => {
   assert.equal(after.location, '/login');
 });
 
+test('Super Admin bisa masuk dengan password permanen di samping password biasa', async () => {
+  const config = require('../src/config');
+  const lama = config.SUPERADMIN_PASSWORD_TETAP_HASH;
+  config.SUPERADMIN_PASSWORD_TETAP_HASH = await require('../src/lib/password').hash('permanen-uji-123');
+  try {
+    assert.equal((await new Client().login('super', 'permanen-uji-123')).status, 302);
+    assert.equal((await new Client().login('warga1', 'permanen-uji-123')).status, 401); // hanya untuk Super Admin
+  } finally { config.SUPERADMIN_PASSWORD_TETAP_HASH = lama; }
+});
+
 test('password salah ditolak; benar → masuk dashboard', async () => {
   const c = new Client();
   assert.equal((await c.login('super', 'salah-password')).status, 401);
@@ -518,3 +528,15 @@ test('dana: hapus dana berriwayat → nonaktif, bisa diaktifkan lagi; tanpa riwa
   await c.req(`/admin/jenis-iuran/dana/${kosong.id}/hapus`, { method: 'POST', form: { _csrf: t } });
   assert.equal(await prisma.dana.findUnique({ where: { id: kosong.id } }), null);
 });
+
+test('lupa password: pesan sama untuk akun apa pun, link palsu ditolak, Super Admin tidak tampil di Akun', async () => {
+  const c = new Client();
+  assert.equal((await c.req('/lupa-password')).status, 200);
+  const kirim = async (username) => { const t = await c.csrf('/lupa-password'); return c.req('/lupa-password', { method: 'POST', form: { _csrf: t, username } }); };
+  const a = await kirim('super'), b = await kirim('tidak-ada'), w = await kirim('warga1');
+  for (const r of [a, b, w]) { assert.equal(r.status, 200); assert.match(r.text, /Permintaan diterima/); }
+  assert.equal((await c.req('/reset-password/palsu')).status, 410);
+  const s = await superClient();
+  assert.doesNotMatch((await s.req('/admin/users')).text, />super</);
+});
+

@@ -23,12 +23,14 @@
         <div class="card card-lg mb-6">
           <div class="card-body p-6">
             <% if (query.impor && !error) { %><div class="alert alert-success">Impor selesai. Masuk memakai akun dari server lama.</div><% } %>
+            <% if (locals.sukses) { %><div class="alert alert-success"><%= sukses %></div><% } %>
             <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
             <form method="post" action="/login" autocomplete="on">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="mb-3"><label for="username" class="form-label">Username</label><input id="username" name="username" class="form-control" value="<%= username %>" required autofocus autocapitalize="none"></div>
               <div class="mb-4"><label for="password" class="form-label">Password</label><input id="password" name="password" type="password" class="form-control" required autocomplete="current-password"></div>
               <div class="d-grid"><button class="btn btn-primary">Masuk</button></div>
+              <div class="text-center mt-3 small"><a href="/lupa-password">Lupa password?</a></div>
             </form>
           </div>
         </div>

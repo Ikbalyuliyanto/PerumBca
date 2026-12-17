@@ -22,6 +22,10 @@ const schema = z.object({
   WA_AUTH_DIR: z.string().default('./storage/wa-auth'),
   CRON_ENABLED: bool('true'),
   TZ: z.string().default('Asia/Jakarta'),
+  // Super Admin (khusus programmer): nomor WA penerima link reset, dan hash password permanen
+  // (dibuat lewat `node scripts/superadmin.js tetap`; berlaku di samping password biasa).
+  RECOVERY_WA: z.string().default(''),
+  SUPERADMIN_PASSWORD_TETAP_HASH: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
