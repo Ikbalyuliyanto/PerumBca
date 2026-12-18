@@ -251,8 +251,9 @@ r.post('/pengeluaran/:id/putuskan', requirePerm('pengeluaran.setujui'), async (r
 
 r.post('/pengeluaran/:id/bayar', requirePerm('pengeluaran.bayar'), upload.single('bukti'), verifyCsrf, async (req, res) => {
   const f = await saveFile(req.file, { userId: req.user.id });
-  await pengeluaran.bayar(Number(req.params.id), { userId: req.user.id, buktiFileId: f?.id, tanggal: tgl(req.body.tanggal) });
-  await audit(req, 'PENGELUARAN_BAYAR', 'Pengeluaran', req.params.id, { bukti: f?.id });
+  const talanganDanaId = Number(req.body.talanganDanaId) || null;
+  await pengeluaran.bayar(Number(req.params.id), { userId: req.user.id, buktiFileId: f?.id, tanggal: tgl(req.body.tanggal), talanganDanaId });
+  await audit(req, 'PENGELUARAN_BAYAR', 'Pengeluaran', req.params.id, { bukti: f?.id, talanganDanaId });
   req.flash('success', 'Pengeluaran dibayar & tercatat di buku kas.');
   res.redirect('/admin/pengeluaran');
 });
@@ -265,23 +266,42 @@ r.post('/pengeluaran/:id/batal', requirePerm('pengeluaran.ajukan'), async (req, 
 
 // ── Laporan tahunan (cetak / simpan PDF / unduh Excel) ──
 r.get("/laporan/tahunan", requirePerm("laporan.lihat"), async (req, res) => {
-  const tahunIni = Number(periodeNow().slice(0, 4));
-  const tahun = /^\d{4}$/.test(String(req.query.tahun || "")) ? Number(req.query.tahun) : tahunIni;
+  // Periode: dari/sampai (YYYY-MM-DD), atau ?tahun=YYYY (1 Jan – 31 Des). Default: tanggal 1 bulan lalu s.d. hari ini.
+  const q = req.query;
+  const isTgl = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !isNaN(new Date(`${v}T12:00:00Z`));
+  const hariIni = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  let dari, sampai;
+  if (/^\d{4}$/.test(String(q.tahun || "")) && !isTgl(q.dari)) { dari = `${q.tahun}-01-01`; sampai = `${q.tahun}-12-31`; }
+  else { dari = isTgl(q.dari) ? q.dari : `${addPeriode(hariIni.slice(0, 7), -1)}-01`; sampai = isTgl(q.sampai) ? q.sampai : hariIni; }
+  if (dari > sampai) [dari, sampai] = [sampai, dari];
+  // Bagian yang dicentang; tidak ada centang = semua.
+  const SEMUA = ["kas", "resume", "iuran", "pengeluaran", "tunggakan"];
+  const bagian = [].concat(q.bagian || []).filter((b) => SEMUA.includes(b));
+  const pilih = bagian.length ? bagian : SEMUA;
   const lap = require("../../modules/laporan/tahunan");
-  const d = await lap.data(tahun);
+  const [d, resume] = await Promise.all([
+    lap.data({ dari, sampai }),
+    pilih.includes("resume") ? require("../../modules/laporan/resume").data(dari, sampai) : [],
+  ]);
   const nama = await require("../../lib/settings").get("nama_perumahan");
-  if (req.query.format === "xlsx") {
-    const buf = await lap.excel(d, nama);
+  if (q.format === "xlsx") {
+    const buf = await lap.excel(d, nama, pilih, resume);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="laporan-${tahun}.xlsx"`);
-    await audit(req, "LAPORAN_UNDUH", "Laporan", tahun, {});
+    res.setHeader("Content-Disposition", `attachment; filename="laporan-${dari}_${sampai}${bagian.length ? "-" + bagian.join("-") : ""}.xlsx"`);
+    await audit(req, "LAPORAN_UNDUH", "Laporan", `${dari}_${sampai}`, { bagian: pilih });
     return res.send(Buffer.from(buf));
   }
-  res.render("admin/laporan-tahunan", { title: `Laporan ${tahun}`, d, tahunIni, namaPerumahan: nama, bagian: String(req.query.bagian || "") });
+  res.render("admin/laporan-tahunan", { title: "Laporan", d, resume, namaPerumahan: nama, dari, sampai, pilih, bagian });
+});
+
+// Resume bulanan kini bagian dari laporan (centang "Resume per bulan"); alamat lama tetap jalan.
+r.get('/laporan/resume', requirePerm('laporan.lihat'), (req, res) => {
+  const p = periodeNow();
+  res.redirect(`/admin/laporan/tahunan?dari=${addPeriode(p, -1)}-01&sampai=${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}&bagian=resume`);
 });
 
 // ── Laporan ──
-r.get('/laporan', requirePerm('laporan.lihat'), async (req, res) => {
+r.get('/laporan',requirePerm('laporan.lihat'), async (req, res) => {
   const q = req.query;
   const dariP = isPeriode(q.dari) ? q.dari : `${periodeNow().slice(0, 4)}-01`;
   const sampaiP = isPeriode(q.sampai) ? q.sampai : periodeNow();

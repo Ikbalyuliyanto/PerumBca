@@ -94,7 +94,15 @@
   <div class="modal-header"><h5 class="modal-title">Catat pembayaran</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body"><p class="mb-3"><%= p.kategori %> · <strong><%= u.rupiah(p.nominal) %></strong> dari <%= danaMap[p.danaId]?.nama %></p>
     <div class="mb-3"><label class="form-label">Bukti pembayaran (foto/nota)</label><input type="file" name="bukti" accept="image/*,application/pdf" class="form-control" required></div>
-    <div><label class="form-label">Tanggal bayar</label><input type="date" name="tanggal" class="form-control" value="<%= new Date().toISOString().slice(0, 10) %>"></div></div>
+    <div><label class="form-label">Tanggal bayar</label><input type="date" name="tanggal" class="form-control" value="<%= new Date().toISOString().slice(0, 10) %>"></div>
+    <% const sd = danaMap[p.danaId]?.saldo || 0, kurang = p.nominal - sd; if (kurang > 0) { %>
+    <div class="alert alert-warning small mt-3 mb-2">Saldo <%= danaMap[p.danaId]?.nama %> tinggal <strong><%= u.rupiah(sd) %></strong>, kurang <strong><%= u.rupiah(kurang) %></strong>. Kekurangannya bisa ditalangi dana lain dulu (tercatat sebagai pindah dana di Buku Kas).</div>
+    <label class="form-label">Talangi dari dana</label>
+    <select name="talanganDanaId" class="form-select" required>
+      <option value="">— pilih dana —</option>
+      <% saldo.filter(d => d.id !== p.danaId && d.aktif).forEach(d => { %><option value="<%= d.id %>" <%= d.saldo < kurang ? 'disabled' : '' %>><%= d.nama %> — saldo <%= u.rupiah(d.saldo) %><%= d.saldo < kurang ? ' (tidak cukup)' : '' %></option><% }) %>
+    </select>
+    <% } %></div>
   <div class="modal-footer"><button type="button" class="btn btn-white" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">Simpan</button></div>
 </form></div></div>
 <% } if (['APPROVED', 'PAID'].includes(p.status) && can('pengeluaran.ajukan')) { %>

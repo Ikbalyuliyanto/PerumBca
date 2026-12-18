@@ -42,16 +42,31 @@ async function putuskan(id, { userId, setuju, alasan }) {
 }
 
 /** Catat pembayaran pengeluaran → PAID + ledger KELUAR. */
-async function bayar(id, { userId, buktiFileId, tanggal }) {
+// Bila saldo dana kurang, kekurangannya bisa ditalangi dana lain (talanganDanaId): dicatat sebagai
+// pindah dana (sumberTipe PINDAH) sebelum pengeluaran, supaya jelas berapa yang perlu dikembalikan nanti.
+async function bayar(id, { userId, buktiFileId, tanggal, talanganDanaId = null }) {
   if (!buktiFileId) throw new AppError('Bukti pembayaran wajib diunggah.');
   return prisma.$transaction(async (tx) => {
     const [p] = await tx.$queryRaw`SELECT * FROM "Pengeluaran" WHERE id = ${id} FOR UPDATE`;
     if (!p) throw new AppError('Pengeluaran tidak ditemukan.', 404);
     if (p.status !== 'APPROVED') throw new AppError('Hanya pengeluaran APPROVED yang bisa dibayar.');
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(42001, ${p.danaId}::int)`;
+    const kunci = [p.danaId, talanganDanaId].filter(Boolean).sort((a, b) => a - b); // urutan tetap → tanpa deadlock
+    for (const d of kunci) await tx.$executeRaw`SELECT pg_advisory_xact_lock(42001, ${d}::int)`;
     const saldo = await saldoSatuDana(tx, p.danaId);
-    if (saldo < p.nominal) throw new AppError(`Saldo dana tidak cukup (saldo Rp${saldo.toLocaleString('id-ID')}).`);
     const when = tanggal || new Date();
+    if (saldo < p.nominal) {
+      const kurang = p.nominal - saldo;
+      if (!talanganDanaId) throw new AppError(`Saldo dana tidak cukup (saldo Rp${saldo.toLocaleString('id-ID')}, kurang Rp${kurang.toLocaleString('id-ID')}). Pilih dana lain untuk menalangi.`);
+      if (talanganDanaId === p.danaId) throw new AppError('Dana talangan harus berbeda dari dana pengeluaran.');
+      const [dari, ke] = await Promise.all([tx.dana.findUnique({ where: { id: talanganDanaId } }), tx.dana.findUnique({ where: { id: p.danaId } })]);
+      if (!dari) throw new AppError('Dana talangan tidak ditemukan.');
+      const saldoTalang = await saldoSatuDana(tx, talanganDanaId);
+      if (saldoTalang < kurang) throw new AppError(`Saldo ${dari.nama} juga tidak cukup untuk menalangi (saldo Rp${saldoTalang.toLocaleString('id-ID')}, butuh Rp${kurang.toLocaleString('id-ID')}).`);
+      const ket = `Talangan ${p.nomor} ${p.kategori}`;
+      const base = { nominal: kurang, jenis: 'LAINNYA', sumberTipe: 'PINDAH', tanggal: when, dibuatOlehId: userId };
+      const out = await tx.ledgerEntry.create({ data: { ...base, danaId: talanganDanaId, arah: 'KELUAR', keterangan: `${ket} (ke ${ke.nama})` } });
+      await tx.ledgerEntry.create({ data: { ...base, danaId: p.danaId, arah: 'MASUK', sumberId: out.id, keterangan: `${ket} (dari ${dari.nama})` } });
+    } else if (talanganDanaId) talanganDanaId = null; // saldo cukup → talangan tidak dipakai
     await tx.ledgerEntry.create({
       data: { tanggal: when, danaId: p.danaId, arah: 'KELUAR', nominal: p.nominal, jenis: 'PENGELUARAN', sumberTipe: 'PENGELUARAN', sumberId: p.id, keterangan: `${p.nomor} ${p.kategori}: ${p.alasan}`.slice(0, 500), dibuatOlehId: userId },
     });

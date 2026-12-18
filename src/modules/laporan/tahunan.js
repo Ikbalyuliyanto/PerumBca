@@ -4,15 +4,24 @@
 const ExcelJS = require('exceljs');
 const prisma = require('../../lib/prisma');
 const ledger = require('../keuangan/ledger');
+const { addPeriode } = require('../../lib/util');
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const STATUS_PGL = { DRAFT: 'Draft', PENDING: 'Menunggu persetujuan', APPROVED: 'Disetujui', REJECTED: 'Ditolak', PAID: 'Sudah dibayar', CANCELLED: 'Dibatalkan' };
 const METODE = { TUNAI: 'Tunai', TRANSFER: 'Transfer', MIDTRANS: 'Online' };
 
-async function data(tahun) {
-  const awal = new Date(`${tahun}-01-01T00:00:00+07:00`);
-  const akhir = new Date(`${tahun + 1}-01-01T00:00:00+07:00`);
-  const bulanKe = (d) => Number(new Date(d.getTime() + 7 * 3600e3).toISOString().slice(5, 7)) - 1;
+const tglLabel = (t) => { const [y, m, d] = t.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
+const besok = (t) => { const x = new Date(`${t}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+
+/** Data laporan untuk rentang tanggal (YYYY-MM-DD, inklusif). Angka/tahun saja = 1 Jan – 31 Des. */
+async function data(rentang) {
+  if (typeof rentang === 'number') rentang = { dari: `${rentang}-01-01`, sampai: `${rentang}-12-31` };
+  const { dari, sampai } = rentang;
+  const tahun = Number(sampai.slice(0, 4));
+  const label = dari === sampai ? tglLabel(dari) : `${tglLabel(dari)} – ${tglLabel(sampai)}`;
+  const awal = new Date(`${dari}T00:00:00+07:00`);
+  const akhir = new Date(`${besok(sampai)}T00:00:00+07:00`);
+  const kunciBulan = (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 7);
 
   const [dana, saldoAwal, entries, pembayaran, pengeluaran, tagihan] = await Promise.all([
     prisma.dana.findMany({ orderBy: { id: 'asc' } }),
@@ -28,7 +37,7 @@ async function data(tahun) {
       include: { rincian: { orderBy: { urutan: 'asc' } } },
       orderBy: [{ createdAt: 'asc' }],
     }),
-    prisma.tagihan.findMany({ where: { periode: { gte: `${tahun}-01`, lte: `${tahun}-12` }, status: { not: 'DIBATALKAN' } }, include: { rumah: { include: { blok: true } } } }),
+    prisma.tagihan.findMany({ where: { periode: { gte: dari.slice(0, 7), lte: sampai.slice(0, 7) }, status: { not: 'DIBATALKAN' } }, include: { rumah: { include: { blok: true } } } }),
   ]);
   const danaMap = Object.fromEntries(dana.map((d) => [d.id, d]));
 
@@ -40,8 +49,11 @@ async function data(tahun) {
     return { nama: d.nama, saldoAwal: sa, masuk, keluar, saldoAkhir: sa + masuk - keluar };
   });
 
-  const bulanan = BULAN.map((nama) => ({ nama, masuk: 0, keluar: 0 }));
-  for (const e of entries) bulanan[bulanKe(e.tanggal)][e.arah === 'MASUK' ? 'masuk' : 'keluar'] += e.nominal;
+  const bulanan = [];
+  for (let k = dari.slice(0, 7); k <= sampai.slice(0, 7); k = addPeriode(k, 1)) {
+    bulanan.push({ kunci: k, nama: `${BULAN[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`, masuk: 0, keluar: 0 });
+  }
+  for (const e of entries) { const b = bulanan.find((x) => x.kunci === kunciBulan(e.tanggal)); if (b) b[e.arah === 'MASUK' ? 'masuk' : 'keluar'] += e.nominal; }
 
   const bayar = pembayaran.map((p) => {
     const periode = [...new Set(p.alokasi.map((a) => a.tagihanItem?.tagihan?.periode).filter(Boolean))].sort();
@@ -94,17 +106,20 @@ async function data(tahun) {
   const sumK = keluarRows.reduce((s, r) => s + r.nominal, 0);
   const sederhana = { saldoAwal: awalTahun, pemasukan, pengeluaran: keluarRows, totalMasuk: sumM, totalKeluar: sumK, saldoAkhir: awalTahun + sumM - sumK };
 
-  return { tahun, rekapDana, bulanan, bayar, keluar, rumah, total, sederhana };
+  return { tahun, dari, sampai, label, rekapDana, bulanan, bayar, keluar, rumah, total, sederhana };
 }
 
-async function excel(d, namaPerumahan) {
+/** bagian: daftar kunci (kas, resume, iuran, pengeluaran, tunggakan); kosong = semua. resume = data resume bulanan. */
+async function excel(d, namaPerumahan, bagian = [], resume = []) {
+  const ikut = (k) => !bagian.length || bagian.includes(k);
+  let ws;
   const wb = new ExcelJS.Workbook();
   wb.creator = namaPerumahan;
   const RP = '"Rp"#,##0';
   const tgl = (x) => new Date(new Date(x).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
   const sheet = (nama, judul, kolom) => {
     const ws = wb.addWorksheet(nama);
-    ws.addRow([`${judul} — ${namaPerumahan} — Tahun ${d.tahun}`]).font = { bold: true, size: 13 };
+    ws.addRow([`${judul} — ${namaPerumahan} — ${d.label}`]).font = { bold: true, size: 13 };
     ws.addRow([]);
     const h = ws.addRow(kolom.map((k) => k[0]));
     h.font = { bold: true };
@@ -117,10 +132,11 @@ async function excel(d, namaPerumahan) {
 
   // Sheet pertama: laporan sederhana (sama dengan versi cetak)
   const S = d.sederhana;
-  let ws = wb.addWorksheet('Laporan');
+  if (ikut('kas')) {
+  ws = wb.addWorksheet('Laporan');
   ws.getColumn(1).width = 5; ws.getColumn(2).width = 46; ws.getColumn(3).width = 16; ws.getColumn(4).width = 16;
   ws.getColumn(3).numFmt = RP; ws.getColumn(4).numFmt = RP;
-  [['LAPORAN KEUANGAN'], [namaPerumahan.toUpperCase()], [`Periode 1 Januari – 31 Desember ${d.tahun}`]].forEach((t, i) => {
+  [['LAPORAN KEUANGAN'], [namaPerumahan.toUpperCase()], [`Periode ${d.label}`]].forEach((t, i) => {
     const r = ws.addRow(['', t[0]]); ws.mergeCells(r.number, 2, r.number, 4); r.getCell(2).alignment = { horizontal: 'center' }; r.font = { bold: i < 2, size: i ? 11 : 13 };
   });
   ws.addRow([]);
@@ -143,10 +159,28 @@ async function excel(d, namaPerumahan) {
   d.bulanan.forEach((x) => ws.addRow([x.nama, x.masuk, x.keluar, x.masuk - x.keluar]));
   totalRow(ws, ['Total', d.total.masuk, d.total.keluar, d.total.masuk - d.total.keluar]);
 
+  }
+  if (ikut('resume') && resume.length) {
+  ws = sheet('Resume bulanan', 'Resume bulanan kas', [['Uraian', 46], ['Nominal', 16, RP]]);
+  for (const b of resume) {
+    const h = ws.addRow([`${BULAN[Number(b.periode.slice(5)) - 1]} ${b.periode.slice(0, 4)}`]); h.font = { bold: true };
+    ws.addRow(['Saldo kas awal', b.saldoAwal]);
+    b.pemasukan.forEach((m) => ws.addRow([m.nama, m.nominal]));
+    totalRow(ws, ['Jumlah', b.jumlah]);
+    ws.addRow(['Pengeluaran']).font = { italic: true };
+    b.keluar.forEach((k) => ws.addRow([`${k.nama} (${tgl(k.tanggal)})`, k.nominal]));
+    totalRow(ws, ['Jumlah pengeluaran', b.totalKeluar]);
+    totalRow(ws, ['Saldo kas akhir', b.saldoAkhir]);
+    ws.addRow([]);
+  }
+  }
+  if (ikut('iuran')) {
   ws = sheet('Pembayaran', 'Pembayaran iuran warga', [['Tanggal', 12], ['No.', 16], ['Nama warga', 28], ['No. blok', 10], ['Metode', 10], ['Untuk bulan', 26], ['Nominal', 15, RP]]);
   d.bayar.forEach((x) => ws.addRow([tgl(x.tanggal), x.nomor, x.nama || '(tanpa nama)', x.rumah, x.metode, x.untuk, x.nominal]));
   totalRow(ws, ['Total', '', '', `${d.bayar.length} pembayaran`, '', '', d.total.pembayaran]);
 
+  }
+  if (ikut('pengeluaran')) {
   ws = sheet('Pengeluaran', 'Pengeluaran', [['Tanggal', 12], ['No.', 14], ['Keperluan / rincian', 40], ['Dana', 20], ['Status', 20], ['Nominal', 15, RP]]);
   d.keluar.forEach((x) => {
     const r = ws.addRow([tgl(x.tanggal), x.nomor, x.keperluan, x.dana, x.status, x.nominal]);
@@ -155,10 +189,13 @@ async function excel(d, namaPerumahan) {
   });
   totalRow(ws, ['Total sudah dibayar', '', '', '', '', d.total.pengeluaranDibayar]);
 
+  }
+  if (ikut('tunggakan')) {
   ws = sheet('Tagihan per rumah', 'Tagihan & tunggakan per rumah', [['Rumah', 10], ['Total tagihan', 16, RP], ['Terbayar', 16, RP], ['Sisa', 16, RP], ['Bulan belum lunas', 18]]);
   d.rumah.forEach((x) => ws.addRow([x.kode, x.tagihan, x.terbayar, x.tagihan - x.terbayar, x.bulanBelum]));
   totalRow(ws, ['Total', d.total.tagihan, d.total.terbayar, d.total.tagihan - d.total.terbayar, '']);
 
+  }
   return wb.xlsx.writeBuffer();
 }
 

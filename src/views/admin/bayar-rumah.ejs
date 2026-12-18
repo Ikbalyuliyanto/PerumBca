@@ -37,6 +37,7 @@
     <div class="action-bar border rounded-3 mt-4">
       <div><div class="fs-4 fw-bold text-primary" id="pay-total">Rp0</div><div class="small text-secondary" id="pay-count">0 iuran dipilih</div></div>
       <div class="d-flex gap-2 align-items-center flex-wrap">
+        <select name="metode" class="form-select form-select-sm" style="width:auto" aria-label="Cara bayar"><option value="TUNAI" selected>Tunai</option><option value="TRANSFER">Transfer</option></select>
         <input type="date" name="tanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0, 10) %>" style="width:auto">
         <input name="catatan" class="form-control form-control-sm" placeholder="Catatan (opsional)" style="width:11rem">
         <button class="btn btn-primary" id="pay-submit" disabled><i class="ti ti-device-floppy me-1"></i>Simpan pembayaran</button>

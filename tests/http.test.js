@@ -204,6 +204,33 @@ test('jenis iuran: ubah bulan yang tagihannya sudah dibuat tapi belum dibayar �
   await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2097-01' } } });
 });
 
+test('jenis iuran: hapus/ubah tetap bisa walau ada yang sudah bayar; tagihan dibayar tidak berubah, yang dibatalkan dilepas', async () => {
+  const c = await superClient();
+  const pb = require('../src/modules/keuangan/pembayaran');
+  const cepat = require('../src/modules/keuangan/bayarCepat');
+  const t = await c.csrf('/admin/jenis-iuran');
+  const dana = await prisma.dana.findFirst({ where: { aktif: true } });
+  await c.req('/admin/jenis-iuran/tambah', { method: 'POST', form: { _csrf: t, nama: 'Parkir', nominal: '2.000', danaId: String(dana.id), mulai: '2093-01' } });
+  await iuran.generateTagihan('2093-01');
+  const u = await prisma.user.findFirst({ where: { username: 'super' } });
+  const sah = await cepat.bayarPilihan(D.a1.id, [{ periode: '2093-01', kode: null }], { userId: u.id }); // A1 lunas (sah)
+  const batal = await cepat.bayarPilihan(D.a2.id, [{ periode: '2093-01', kode: 'PARKIR' }], { userId: u.id }); // A2 bayar parkir saja
+  await pb.batalkan(batal.pembayaran.id, { userId: u.id, alasan: 'salah input' });
+  const r = await c.req('/admin/jenis-iuran/PARKIR/hapus', { method: 'POST', form: { _csrf: t, mulai: '2093-01' } });
+  assert.equal(r.location, '/admin/jenis-iuran');
+  assert.equal(await prisma.komponenIuran.count({ where: { kode: 'PARKIR', kebijakan: { berlakuMulai: '2093-01' } } }), 0, 'jenis terhapus');
+  const a1 = await prisma.tagihan.findFirst({ where: { rumahId: D.a1.id, periode: '2093-01' }, include: { items: true } });
+  assert.ok(a1.items.some((i) => i.kodeKomponen === 'PARKIR') && a1.status === 'LUNAS', 'tagihan yang sudah dibayar sah tidak berubah');
+  const a2 = await prisma.tagihan.findFirst({ where: { rumahId: D.a2.id, periode: '2093-01' }, include: { items: true } });
+  assert.ok(a2 && !a2.items.some((i) => i.kodeKomponen === 'PARKIR'), 'tagihan belum dibayar dibuat ulang tanpa Parkir');
+  const p = await prisma.pembayaran.findUnique({ where: { id: batal.pembayaran.id } });
+  assert.equal(p.status, 'DIBATALKAN'); assert.match(p.catatan, /Dulu untuk: .*Parkir 2093-01/);
+  assert.equal((await prisma.pembayaran.findUnique({ where: { id: sah.pembayaran.id } })).status, 'DIPOSTING');
+  await prisma.alokasiPembayaran.deleteMany({ where: { tagihanItem: { tagihan: { periode: { gte: '2093-01' } } } } });
+  await prisma.tagihan.deleteMany({ where: { periode: { gte: '2093-01' } } });
+  await prisma.kebijakan.deleteMany({ where: { berlakuMulai: { gte: '2093-01' } } });
+});
+
 test('status rumah KOSONG mundur 2 bulan → tunggakan yang belum dibayar hilang', async () => {
   const c = await superClient();
   await iuran.generateTagihan('2096-01');
@@ -477,17 +504,29 @@ test('voting: satu rumah satu suara, rahasia, catat pengurus, tutup, hasil untuk
   await prisma.penghunian.deleteMany({ where: { id: { in: ph } } });
 });
 
-test('laporan tahunan: halaman tampil, unduh Excel berhasil', async () => {
+test('laporan: periode tanggal + centang bagian (tampilan & Excel ikut pilihan)', async () => {
   const c = new Client();
   await c.login('super', 'rahasia-sekali-123');
   const tahun = new Date().getFullYear();
-  for (const q of ['', '&bagian=pengeluaran', '&bagian=pembayaran', '&bagian=rumah']) {
-    const r = await c.req(`/admin/laporan/tahunan?tahun=${tahun}${q}`);
-    assert.equal(r.status, 200, q); assert.match(r.text, /LAPORAN KEUANGAN|RINCIAN|DAFTAR TAGIHAN/);
-  }
-  const x = await c.req(`/admin/laporan/tahunan?tahun=${tahun}&format=xlsx`);
-  assert.equal(x.status, 200);
-  assert.equal(x.text.slice(0, 2), 'PK');
+  const semua = await c.req(`/admin/laporan/tahunan?tahun=${tahun}`);
+  assert.equal(semua.status, 200);
+  for (const j of ['LAPORAN KAS', 'RESUME BULANAN KAS', 'RINCIAN PENERIMAAN IURAN', 'RINCIAN PENGELUARAN', 'DAFTAR TAGIHAN']) assert.match(semua.text, new RegExp(j), 'semua: ' + j);
+  assert.match(semua.text, new RegExp(`1 Januari ${tahun} – 31 Desember ${tahun}`));
+  const dua = (await c.req('/admin/laporan/tahunan?dari=2026-03-05&sampai=2026-04-20&bagian=kas&bagian=pengeluaran')).text;
+  assert.match(dua, /LAPORAN KAS/); assert.match(dua, /RINCIAN PENGELUARAN/);
+  assert.doesNotMatch(dua, /RESUME BULANAN KAS|RINCIAN PENERIMAAN IURAN|DAFTAR TAGIHAN/);
+  assert.match(dua, /5 Maret 2026 – 20 April 2026/);
+  assert.equal((await c.req('/admin/laporan/tahunan?dari=xx&sampai=2026-02-30')).status, 200, 'tanggal aneh tidak error');
+  assert.equal((await c.req('/admin/laporan/resume')).status, 302);
+  const ExcelJS = require('exceljs');
+  const sheets = async (q) => {
+    const r = await fetch(`${base}/admin/laporan/tahunan?format=xlsx${q}`, { headers: { cookie: c.cookie } });
+    assert.equal(r.status, 200);
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await r.arrayBuffer()));
+    return wb.worksheets.map((w) => w.name);
+  };
+  assert.deepEqual(await sheets(`&tahun=${tahun}`), ['Laporan', 'Ringkasan', 'Per bulan', 'Resume bulanan', 'Pembayaran', 'Pengeluaran', 'Tagihan per rumah']);
+  assert.deepEqual(await sheets('&dari=2026-01-01&sampai=2026-06-30&bagian=kas&bagian=pengeluaran'), ['Laporan', 'Ringkasan', 'Per bulan', 'Pengeluaran']);
 });
 
 test('cetak satu pengeluaran: rincian + tambahan + total', async () => {

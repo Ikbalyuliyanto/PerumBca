@@ -1,26 +1,33 @@
 <%- include('../partials/head') %>
 <% const S = d.sederhana; const T = d.total; const rp = (n) => u.rupiah(n);
    const tglPendek = (x) => new Date(x).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' });
-   const bag = bagian || 'laporan'; %>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 no-print">
-  <div class="d-flex flex-wrap align-items-center gap-2">
-    <div class="period-nav"><a href="?tahun=<%= d.tahun - 1 %>&bagian=<%= bagian %>" aria-label="Tahun sebelumnya"><i class="ti ti-chevron-left"></i></a><span><%= d.tahun %></span><% if (d.tahun < tahunIni) { %><a href="?tahun=<%= d.tahun + 1 %>&bagian=<%= bagian %>" aria-label="Tahun berikutnya"><i class="ti ti-chevron-right"></i></a><% } %></div>
-    <ul class="nav nav-pills gap-1">
-      <% [['', 'Laporan'], ['pembayaran', 'Rincian iuran'], ['pengeluaran', 'Rincian pengeluaran'], ['rumah', 'Tunggakan']].forEach(([k, l]) => { %>
-      <li class="nav-item"><a class="nav-link py-1 px-3 <%= bagian === k ? 'active' : '' %>" href="?tahun=<%= d.tahun %>&bagian=<%= k %>"><%= l %></a></li>
-      <% }) %>
-    </ul>
+   const BAGIAN = [['kas', 'Kas (saldo, masuk, keluar)', 'LAPORAN KAS'], ['resume', 'Resume per bulan', 'RESUME BULANAN KAS'], ['iuran', 'Rincian iuran warga', 'RINCIAN PENERIMAAN IURAN'], ['pengeluaran', 'Rincian pengeluaran', 'RINCIAN PENGELUARAN'], ['tunggakan', 'Tagihan & tunggakan', 'DAFTAR TAGIHAN & TUNGGAKAN']];
+   const tampil = (k) => pilih.includes(k);
+   let ke = 0;
+   const kop = (k) => `<div class="${ke++ ? 'halaman-baru mt-5' : ''}">` + include('../partials/kop', { namaPerumahan, judul: BAGIAN.find(b => b[0] === k)[2], sub: 'Periode ' + d.label }) + '</div>';
+   %>
+<form method="get" class="card card-lg mb-4 no-print"><div class="card-body py-3">
+  <div class="d-flex flex-wrap align-items-end gap-3">
+    <div><label class="form-label small mb-1">Dari tanggal</label><input type="date" name="dari" value="<%= dari %>" class="form-control form-control-sm"></div>
+    <div><label class="form-label small mb-1">Sampai tanggal</label><input type="date" name="sampai" value="<%= sampai %>" class="form-control form-control-sm"></div>
   </div>
-  <div class="d-flex gap-2">
-    <a class="btn btn-white btn-sm" href="?tahun=<%= d.tahun %>&format=xlsx"><i class="ti ti-download me-1"></i>Excel</a>
-    <button class="btn btn-primary btn-sm" data-print><i class="ti ti-printer me-1"></i>Cetak / PDF</button>
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+    <span class="small text-secondary">Tampilkan:</span>
+    <% BAGIAN.forEach(([k, l]) => { %>
+    <label class="form-check form-check-inline m-0"><input class="form-check-input" type="checkbox" name="bagian" value="<%= k %>" <%= bagian.includes(k) ? 'checked' : '' %>><span class="form-check-label"><%= l %></span></label>
+    <% }) %>
+    <span class="small text-secondary">(tidak dicentang = semua)</span>
+    <div class="ms-auto d-flex gap-2">
+      <button class="btn btn-white btn-sm"><i class="ti ti-search me-1"></i>Tampilkan</button>
+      <button class="btn btn-white btn-sm" name="format" value="xlsx"><i class="ti ti-download me-1"></i>Excel</button>
+      <button type="button" class="btn btn-primary btn-sm" data-print><i class="ti ti-printer me-1"></i>Cetak / PDF</button>
+    </div>
   </div>
-</div>
+</div></form>
 
 <div class="doc-laporan">
-  <%- include('../partials/kop', { namaPerumahan, judul: bag === 'laporan' ? 'LAPORAN KEUANGAN' : bag === 'pembayaran' ? 'RINCIAN PENERIMAAN IURAN' : bag === 'pengeluaran' ? 'RINCIAN PENGELUARAN' : 'DAFTAR TAGIHAN & TUNGGAKAN', sub: 'Periode 1 Januari – 31 Desember ' + d.tahun }) %>
 
-  <% if (bag === 'laporan') { %>
+  <% if (tampil('kas')) { %><%- kop('kas') %>
   <table class="doc-tabel">
     <colgroup><col style="width:2.2rem"><col><col style="width:9rem"><col style="width:9rem"></colgroup>
     <tr class="doc-bagian"><td>I.</td><td colspan="2">SALDO AWAL</td><td class="r"><%= rp(S.saldoAwal) %></td></tr>
@@ -44,7 +51,28 @@
   </div>
   <% } %>
 
-  <% if (bag === 'pembayaran') { %>
+  <% if (tampil('resume')) { %><%- kop('resume') %>
+  <div class="resume-grid">
+  <% resume.forEach(b => { %>
+    <table class="doc-tabel resume-bulan">
+      <colgroup><col><col style="width:8.5rem"></colgroup>
+      <tr class="resume-head"><td><%= u.periodeLabel(b.periode).split(' ')[0] %></td><td class="r"><%= b.periode.slice(0, 4) %></td></tr>
+      <tr><td>Saldo kas awal</td><td class="r"><%= rp(b.saldoAwal) %></td></tr>
+      <% b.pemasukan.forEach(m => { %><tr><td><%= m.nama %></td><td class="r"><%= rp(m.nominal) %></td></tr><% }) %>
+      <% if (!b.pemasukan.length) { %><tr><td class="kosong">Tidak ada pemasukan</td><td class="r"><%= rp(0) %></td></tr><% } %>
+      <tr class="doc-total"><td>Jumlah</td><td class="r"><%= rp(b.jumlah) %></td></tr>
+      <tr class="resume-sela"><td colspan="2"></td></tr>
+      <tr class="doc-bagian"><td colspan="2">Pengeluaran</td></tr>
+      <% b.keluar.forEach(k => { %><tr><td><%= k.nama %> <span class="resume-tgl">(<%= u.tanggal(k.tanggal) %>)</span></td><td class="r"><%= rp(k.nominal) %></td></tr><% }) %>
+      <% if (!b.keluar.length) { %><tr><td class="kosong">Tidak ada pengeluaran</td><td class="r"><%= rp(0) %></td></tr><% } %>
+      <tr class="doc-total"><td>Jumlah pengeluaran</td><td class="r text-danger"><%= rp(b.totalKeluar) %></td></tr>
+      <tr class="resume-akhir"><td>Saldo kas akhir</td><td class="r"><%= rp(b.saldoAkhir) %></td></tr>
+    </table>
+  <% }) %>
+  </div>
+  <% } %>
+
+  <% if (tampil('iuran')) { %><%- kop('iuran') %>
   <table class="doc-tabel garis">
     <thead><tr><th class="c">No</th><th>Tanggal</th><th>Nama warga</th><th>No. blok</th><th>Untuk bulan</th><th>Cara</th><th class="r">Jumlah</th></tr></thead>
     <tbody>
@@ -55,7 +83,7 @@
   </table>
   <% } %>
 
-  <% if (bag === 'pengeluaran') { %>
+  <% if (tampil('pengeluaran')) { %><%- kop('pengeluaran') %>
   <table class="doc-tabel garis">
     <thead><tr><th class="c">No</th><th>Tanggal</th><th>Uraian</th><th>Dana</th><th class="r">Jumlah</th></tr></thead>
     <tbody>
@@ -72,7 +100,7 @@
   <% } %>
   <% } %>
 
-  <% if (bag === 'rumah') { %>
+  <% if (tampil('tunggakan')) { %><%- kop('tunggakan') %>
   <table class="doc-tabel garis">
     <thead><tr><th class="c">No</th><th>Rumah</th><th class="r">Tagihan</th><th class="r">Dibayar</th><th class="r">Sisa</th><th class="c">Bln belum</th></tr></thead>
     <tbody>

@@ -4,7 +4,16 @@
    const totalTunggak = terbuka.reduce((s, t) => s + t.total - t.terbayar, 0);
    const lama = rumah.penghunian.filter(p => p.selesai); %>
 <%- include('../partials/page-header', { heading: 'Rumah ' + rumah.kode + ' <span class="align-middle fs-6">' + u.badgeKondisi(statusKini.kondisi) + '</span>', sub: u.esc(aktif ? aktif.nama : 'Belum ada penghuni'), back: ['/admin/rumah', 'Data Warga'] }) %>
+  <div class="d-flex flex-wrap gap-2">
+  <% if (can('wa.kelola') && totalTunggak > 0) { if (!aktif?.noWa) { %>
+    <button class="btn btn-white" disabled title="Isi nomor WhatsApp penghuni dulu"><i class="ti ti-brand-whatsapp me-1"></i>Kirim tagihan (belum ada nomor WA)</button>
+  <% } else { %>
+    <form method="post" action="/admin/rumah/<%= rumah.id %>/kirim-tagihan" class="m-0" data-confirm="Kirim pesan tagihan <%= u.rupiah(totalTunggak) %> ke WA <%= aktif.noWa %>?"><%- include('../partials/csrf') %>
+      <button class="btn btn-outline-danger"><i class="ti ti-brand-whatsapp me-1"></i>Kirim tagihan</button>
+    </form>
+  <% } } %>
   <% if (can('pembayaran.input')) { %><a href="/admin/bayar/<%= rumah.id %>" class="btn btn-primary"><i class="ti ti-cash me-1"></i>Bayar iuran</a><% } %>
+  </div>
 </div>
 
 <% if (rumah.verifikasi === 'PERLU_VERIFIKASI') { %>
@@ -115,7 +124,7 @@
         <table class="table text-nowrap mb-0 table-centered table-hover">
           <thead><tr><th>Tanggal</th><th>Nominal</th><th>Cara</th><th>Status</th><th></th></tr></thead>
           <tbody>
-          <% pembayaran.forEach(p => { %><tr><td><%= u.tanggal(p.tanggal) %></td><td class="money fw-semibold"><%= u.rupiah(p.nominal) %></td><td><%= u.METODE[p.metode] %></td><td><%- u.badgeBayar(p.status) %></td><td class="text-end"><a href="/admin/pembayaran/<%= p.id %>" class="btn btn-white btn-sm">Lihat</a></td></tr><% }) %>
+          <% pembayaran.forEach(p => { %><tr><td><%= u.tanggal(p.tanggal) %></td><td class="money fw-semibold"><%= u.rupiah(p.nominal) %></td><td><%= u.METODE[p.metode] %></td><td><%- u.badgeBayar(p.status) %></td><td class="text-end text-nowrap"><% if (p.status === 'DIPOSTING' && can('wa.kelola') && aktif?.noWa) { %><form method="post" action="/admin/rumah/<%= rumah.id %>/kirim-kuitansi/<%= p.id %>" class="d-inline" data-confirm="Kirim pesan kuitansi <%= p.nomor %> (<%= u.rupiah(p.nominal) %>) ke WA <%= aktif.noWa %>?"><%- include('../partials/csrf') %><button class="btn btn-outline-success btn-sm" title="Kirim kuitansi ke WhatsApp"><i class="ti ti-brand-whatsapp"></i></button></form> <% } %><a href="/admin/pembayaran/<%= p.id %>" class="btn btn-white btn-sm">Lihat</a></td></tr><% }) %>
           <% if (!pembayaran.length) { %><tr><td colspan="5" class="text-center text-secondary py-5">Belum ada pembayaran.</td></tr><% } %>
           </tbody>
         </table>
@@ -129,7 +138,7 @@
           <% const bolehAtur = can('rumah.kelola'); %>
           <thead><tr><th>Bulan</th><th>Iuran</th><th class="text-end">Sisa</th><th>Status</th><% if (bolehAtur) { %><th></th><% } %></tr></thead>
           <tbody>
-          <% tagihan.forEach(t => { %><tr><td><%= u.periodeLabel(t.periode) %></td><td class="small text-secondary text-wrap"><%= t.status === 'DIBATALKAN' ? 'Tidak ditagih' : t.items.map(i => i.nama).join(', ') %></td><td class="text-end money"><%= t.status === 'DIBATALKAN' ? '—' : u.rupiah(t.total - t.terbayar) %></td><td><%- t.status === 'DIBATALKAN' ? '<span class="badge bg-secondary-subtle text-secondary">Dibebaskan</span>' : u.badgeIuran(t.status) %></td><% if (bolehAtur) { %><td class="text-end"><% if (t.status !== 'LUNAS') { %><button type="button" class="btn btn-white btn-sm py-0" data-bs-toggle="modal" data-bs-target="#m-atur-<%= t.id %>">Atur</button><% } %></td><% } %></tr><% }) %>
+          <% tagihan.forEach(t => { %><tr><td><%= u.periodeLabel(t.periode) %></td><td class="small text-secondary text-wrap"><%= t.status === 'DIBATALKAN' ? 'Tidak ditagih' : t.items.map(i => i.nama).join(', ') %></td><td class="text-end money"><%= t.status === 'DIBATALKAN' ? '—' : u.rupiah(t.total - t.terbayar) %></td><td class="text-nowrap"><%- t.status === 'DIBATALKAN' ? '<span class="badge bg-secondary-subtle text-secondary">Dibebaskan</span>' : u.badgeIuran(t.status) %><% if (['BELUM','SEBAGIAN'].includes(t.status) && can('wa.kelola') && aktif?.noWa) { %> <form method="post" action="/admin/rumah/<%= rumah.id %>/kirim-tagihan/<%= t.id %>" class="d-inline" data-confirm="Kirim pesan tagihan <%= u.periodeLabel(t.periode) %> (<%= u.rupiah(t.total - t.terbayar) %>) ke WA <%= aktif.noWa %>?"><%- include('../partials/csrf') %><button class="btn btn-outline-danger btn-sm py-0 px-1" title="Kirim tagihan bulan ini ke WhatsApp"><i class="ti ti-brand-whatsapp"></i></button></form><% } %></td><% if (bolehAtur) { %><td class="text-end"><% if (t.status !== 'LUNAS') { %><button type="button" class="btn btn-white btn-sm py-0" data-bs-toggle="modal" data-bs-target="#m-atur-<%= t.id %>">Atur</button><% } %></td><% } %></tr><% }) %>
           <% if (!tagihan.length) { %><tr><td colspan="5" class="text-center text-secondary py-5">Belum ada tagihan.</td></tr><% } %>
           </tbody>
         </table>

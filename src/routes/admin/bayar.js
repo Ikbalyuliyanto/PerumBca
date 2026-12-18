@@ -13,6 +13,7 @@ const cepat = require('../../modules/keuangan/bayarCepat');
 const wa = require('../../modules/wa/service');
 
 const r = express.Router();
+const metodeDari = (b) => (b.metode === 'TRANSFER' ? 'TRANSFER' : 'TUNAI'); // default tunai
 const tgl = (v) => (v ? new Date(`${v}T12:00:00+07:00`) : undefined);
 
 // ── Daftar bayar per bulan ──
@@ -41,7 +42,7 @@ r.post('/bayar/semua', requirePerm('pembayaran.input'), async (req, res) => {
   if (!ids.length) throw new AppError('Pilih minimal satu rumah.');
   let n = 0, total = 0;
   for (const id of ids) {
-    const out = await cepat.bayarPilihan(id, [{ periode, kode: null }], { userId: req.user.id, tanggal: tgl(req.body.tanggal) });
+    const out = await cepat.bayarPilihan(id, [{ periode, kode: null }], { userId: req.user.id, tanggal: tgl(req.body.tanggal), metode: metodeDari(req.body) });
     if (out) { n++; total += out.pembayaran.nominal; await wa.antreKonfirmasi(out.pembayaran.id); }
   }
   await audit(req, 'BAYAR_SEMUA', 'Pembayaran', periode, { rumah: ids, n, total });
@@ -61,7 +62,7 @@ r.get('/bayar/:id', requirePerm('pembayaran.input'), async (req, res) => {
 r.post('/bayar/:id', requirePerm('pembayaran.input'), async (req, res) => {
   const rumahId = Number(req.params.id);
   const picks = [].concat(req.body.p || []).map((v) => { const [periode, kode] = String(v).split('|'); return { periode, kode }; });
-  const out = await cepat.bayarPilihan(rumahId, picks, { userId: req.user.id, tanggal: tgl(req.body.tanggal), catatan: String(req.body.catatan || '').slice(0, 300) || null });
+  const out = await cepat.bayarPilihan(rumahId, picks, { userId: req.user.id, tanggal: tgl(req.body.tanggal), metode: metodeDari(req.body), catatan: String(req.body.catatan || '').slice(0, 300) || null });
   if (!out) { req.flash('info', 'Iuran yang dipilih sudah lunas.'); return res.redirect(req.get('referer') || '/admin/bayar'); }
   await audit(req, 'BAYAR_PILIHAN', 'Pembayaran', out.pembayaran.id, { picks });
   await wa.antreKonfirmasi(out.pembayaran.id);
@@ -88,14 +89,46 @@ async function simpanVersi(mulai, ubah, userId) {
   const nanti = await prisma.kebijakan.findMany({ where: { berlakuMulai: { gt: mulai } }, orderBy: { berlakuMulai: "asc" }, include: { komponen: { orderBy: { urutan: "asc" } }, _count: { select: { tagihan: true } } } });
   const ikut = nanti.map((v) => { let k = salin(v); try { k = cek(ubah(k)); } catch (e) { if (!(e instanceof AppError)) throw e; } return { v, k }; });
   const semua = [{ mulai, k: komponen }, ...ikut.map((x) => ({ mulai: x.v.berlakuMulai, k: x.k }))];
-  // Tagihan yang sudah dibuat mulai bulan itu: boleh dibuat ulang selama belum ada pembayaran sama sekali.
+  // Tagihan yang sudah dibuat mulai bulan itu & belum dibayar → dihapus lalu dibuat ulang dengan iuran baru.
+  // Tagihan yang sudah (sebagian) dibayar TIDAK diubah nominalnya; hanya iuran yang dihapus & belum dibayar dilepas.
   // Yang sudah dibebaskan atau diatur manual (tombol Atur) adalah keputusan pengurus: tidak dihapus & tidak dibuat ulang.
-  const tagihanMulai = await prisma.tagihan.findMany({ where: { periode: { gte: mulai } }, select: { status: true, sumber: true, id: true, rumahId: true, periode: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: {} } } } } } } });
-  const sudahBayar = tagihanMulai.find((t) => t.terbayar > 0 || t._count.items > 0);
-  if (sudahBayar) throw new AppError(`Tagihan ${sudahBayar.periode} sudah ada yang dibayar, jadi tidak bisa diubah. Pilih bulan berlaku sesudah ${sudahBayar.periode}.`);
-  const tagihanLama = tagihanMulai.filter((t) => t.status !== "DIBATALKAN" && t.sumber !== "MANUAL");
+  const tagihanMulai = await prisma.tagihan.findMany({ where: { periode: { gte: mulai } }, select: { status: true, sumber: true, id: true, rumahId: true, periode: true, terbayar: true, _count: { select: { items: { where: { alokasi: { some: { pembayaran: { status: { in: ["DIPOSTING", "MENUNGGU"] } } } } } } } } } });
+  const dibayar = (t) => t.terbayar > 0 || t._count.items > 0;
+  const tagihanDibayar = tagihanMulai.filter(dibayar);
+  const tagihanLama = tagihanMulai.filter((t) => !dibayar(t) && t.status !== "DIBATALKAN" && t.sumber !== "MANUAL");
+  const kodeDipakai = (p) => new Set((semua.filter((x) => x.mulai <= p).at(-1) || { k: komponen }).k.map((k) => k.kode));
   await prisma.$transaction(async (tx) => {
-    if (tagihanLama.length) await tx.tagihan.deleteMany({ where: { id: { in: tagihanLama.map((t) => t.id) } } });
+    if (tagihanLama.length) {
+      // Pembayaran yang sudah DIBATALKAN masih menyimpan alokasi lama ke tagihan ini. Catat dulu peruntukannya
+      // di catatan pembayaran (supaya riwayat tetap terbaca), lalu lepas alokasinya agar tagihan bisa dibuat ulang.
+      const ids = tagihanLama.map((t) => t.id);
+      const sisa = await tx.alokasiPembayaran.findMany({ where: { tagihanItem: { tagihanId: { in: ids } } }, include: { pembayaran: true, tagihanItem: { include: { tagihan: true } } } });
+      const aktif = sisa.find((a) => a.pembayaran.status !== "DIBATALKAN" && a.pembayaran.status !== "DITOLAK");
+      if (aktif) throw new AppError(`Tagihan ${aktif.tagihanItem.tagihan.periode} masih terkait pembayaran ${aktif.pembayaran.nomor}. Selesaikan dulu pembayaran itu.`);
+      const perBayar = new Map();
+      for (const a of sisa) perBayar.set(a.pembayaranId, [...(perBayar.get(a.pembayaranId) || []), `${a.tagihanItem.nama} ${a.tagihanItem.tagihan.periode}`]);
+      for (const [pid, isi] of perBayar) {
+        const p = sisa.find((a) => a.pembayaranId === pid).pembayaran;
+        await tx.pembayaran.update({ where: { id: pid }, data: { catatan: `${p.catatan ? p.catatan + " · " : ""}Dulu untuk: ${[...new Set(isi)].join(", ")}`.slice(0, 1000) } });
+      }
+      if (sisa.length) await tx.alokasiPembayaran.deleteMany({ where: { id: { in: sisa.map((a) => a.id) } } });
+      await tx.tagihan.deleteMany({ where: { id: { in: ids } } });
+    }
+    // Tagihan yang sudah dibayar: lepas iuran yang dihapus dan belum dibayar sama sekali, lalu hitung ulang total/status.
+    for (const t of tagihanDibayar) {
+      const pakai = kodeDipakai(t.periode);
+      const items = await tx.tagihanItem.findMany({ where: { tagihanId: t.id }, include: { alokasi: { include: { pembayaran: true } } } });
+      const lepas = items.filter((i) => !pakai.has(i.kodeKomponen) && i.terbayar === 0 && i.alokasi.every((a) => ["DIBATALKAN", "DITOLAK"].includes(a.pembayaran.status)));
+      if (!lepas.length) continue;
+      for (const i of lepas) {
+        for (const a of i.alokasi) await tx.pembayaran.update({ where: { id: a.pembayaranId }, data: { catatan: `${a.pembayaran.catatan ? a.pembayaran.catatan + " · " : ""}Dulu untuk: ${i.nama} ${t.periode}`.slice(0, 1000) } });
+        await tx.alokasiPembayaran.deleteMany({ where: { tagihanItemId: i.id } });
+        await tx.tagihanItem.delete({ where: { id: i.id } });
+      }
+      const tetap = items.filter((i) => !lepas.includes(i));
+      const total = tetap.reduce((a, i) => a + i.nominal, 0), terbayar = tetap.reduce((a, i) => a + i.terbayar, 0);
+      await tx.tagihan.update({ where: { id: t.id }, data: { total, terbayar, status: terbayar >= total ? "LUNAS" : terbayar > 0 ? "SEBAGIAN" : "BELUM" } });
+    }
     for (const x of semua) {
       await tx.kebijakan.deleteMany({ where: { berlakuMulai: x.mulai } });
       await tx.kebijakan.create({ data: { nama: `Jenis iuran ${x.mulai}`, berlakuMulai: x.mulai, createdById: userId, komponen: { create: x.k.map((k, i) => ({ ...k, urutan: i })) } } });
@@ -105,7 +138,7 @@ async function simpanVersi(mulai, ubah, userId) {
   const perPeriode = new Map();
   for (const t of tagihanLama) perPeriode.set(t.periode, [...(perPeriode.get(t.periode) || []), t.rumahId]);
   for (const [p, rumahIds] of perPeriode) await iuran.generateTagihan(p, { rumahIds });
-  return komponen;
+  return { komponen, dipertahankan: tagihanDibayar.length };
 }
 
 const iuranSchema = z.object({ nama: z.string().trim().min(2, "Nama minimal 2 huruf").max(60), nominal: z.string(), danaId: z.string(), mulai: z.string() });
@@ -127,9 +160,9 @@ r.get("/jenis-iuran", requirePerm("kebijakan.lihat"), async (req, res) => {
 r.post("/jenis-iuran/tambah", requirePerm("kebijakan.kelola"), async (req, res) => {
   const b = iuranSchema.parse(req.body);
   const baru = { kode: kodeDari(b.nama), nama: b.nama, nominal: angka(b.nominal), danaId: await danaDari(b.danaId, b.nama), aktif: true };
-  await simpanVersi(b.mulai, (k) => [...k, baru], req.user.id);
+  const v = await simpanVersi(b.mulai, (k) => [...k, baru], req.user.id);
   await audit(req, "JENIS_IURAN_TAMBAH", "Kebijakan", b.mulai, baru);
-  req.flash("success", `${b.nama} ditambahkan, berlaku mulai ${b.mulai}.`);
+  req.flash("success", `${b.nama} ditambahkan, berlaku mulai ${b.mulai}.${v.dipertahankan ? ` ${v.dipertahankan} tagihan yang sudah dibayar tidak diubah.` : ""}`);
   res.redirect("/admin/jenis-iuran");
 });
 
@@ -152,22 +185,22 @@ r.post("/jenis-iuran/:kode/ubah", requirePerm("kebijakan.kelola"), async (req, r
     req.flash("success", `Nama iuran diganti menjadi ${b.nama}.`);
     return res.redirect("/admin/jenis-iuran");
   }
-  await simpanVersi(b.mulai, (k) => {
+  const v = await simpanVersi(b.mulai, (k) => {
     return k.map((x) => (x.kode === kode ? { ...x, nama: b.nama, nominal: angka(b.nominal), danaId: danaBaru } : x));
   }, req.user.id);
   await audit(req, "JENIS_IURAN_UBAH", "Kebijakan", b.mulai, { kode, ...b });
-  req.flash("success", `${b.nama} diubah, berlaku mulai ${b.mulai}.`);
+  req.flash("success", `${b.nama} diubah, berlaku mulai ${b.mulai}.${v.dipertahankan ? ` ${v.dipertahankan} tagihan yang sudah dibayar tidak diubah.` : ""}`);
   res.redirect("/admin/jenis-iuran");
 });
 
 r.post("/jenis-iuran/:kode/hapus", requirePerm("kebijakan.kelola"), async (req, res) => {
   const mulai = String(req.body.mulai || "");
   const kode = String(req.params.kode);
-  await simpanVersi(mulai, (k) => {
+  const v = await simpanVersi(mulai, (k) => {
     return k.filter((x) => x.kode !== kode);
   }, req.user.id);
   await audit(req, "JENIS_IURAN_HAPUS", "Kebijakan", mulai, { kode });
-  req.flash("success", `Jenis iuran dihapus mulai ${mulai}. Tagihan sebelumnya tidak berubah.`);
+  req.flash("success", `Jenis iuran dihapus mulai ${mulai}. Tagihan sebelumnya tidak berubah.${v.dipertahankan ? ` ${v.dipertahankan} tagihan yang sudah dibayar tidak diubah.` : ""}`);
   res.redirect("/admin/jenis-iuran");
 });
 

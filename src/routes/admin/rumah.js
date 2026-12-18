@@ -69,6 +69,26 @@ r.get('/rumah/:id', requirePerm('rumah.lihat'), async (req, res) => {
   res.render('admin/rumah-detail', { title: `Rumah ${rumah.kode}`, rumah, tagihan, pembayaran, riwayat, kebijakan, pengajuan, statusKini, linkWarga: req.can('rumah.kelola') || req.can('pembayaran.input') ? link.urlFor(rumah) : null });
 });
 
+// Kirim pesan WA (teks + link) ke penghuni: tagihan (semua tunggakan) atau kuitansi satu pembayaran.
+r.post(['/rumah/:id/kirim-tagihan', '/rumah/:id/kirim-tagihan/:tid', '/rumah/:id/kirim-kuitansi/:pid'], requirePerm('wa.kelola'), async (req, res) => {
+  const wa = require('../../modules/wa/service');
+  const rumahId = id(req.params.id);
+  let out;
+  if (req.params.pid) {
+    const p = await prisma.pembayaran.findFirst({ where: { id: id(req.params.pid), rumahId } });
+    if (!p) throw new AppError('Pembayaran tidak ditemukan.', 404);
+    out = await wa.kirimKuitansi(p.id);
+  } else out = await wa.kirimTagihan(rumahId, req.params.tid ? id(req.params.tid) : null);
+  await audit(req, 'WA_KIRIM_' + out.jenis, 'Rumah', rumahId, { pesan: out.pesan?.id, pembayaran: req.params.pid || null });
+  const nama = out.jenis === 'TAGIHAN' ? 'Pesan tagihan' : 'Pesan kuitansi';
+  if (wa.status().connected) {
+    wa.prosesAntrean().catch(() => {});
+    req.flash('success', `${nama} sedang dikirim ke WhatsApp penghuni.`);
+  } else req.flash('warning', `${nama} masuk antrean, tapi WhatsApp aplikasi belum terhubung. Hubungkan di menu WhatsApp, nanti terkirim otomatis.`);
+  const balik = req.get('referer') || '';
+  res.redirect(balik.includes('/admin/tagihan') ? balik : `/admin/rumah/${rumahId}`);
+});
+
 r.post('/rumah/:id/penghuni', requirePerm('rumah.kelola'), async (req, res) => {
   const rumahId = id(req.params.id);
   const b = z.object({ nama: z.string().trim().min(1, 'Nama wajib').max(100), noWa: z.string().trim().max(20).optional(), mulai: z.string().optional(), catatan: z.string().max(300).optional() }).parse(req.body);

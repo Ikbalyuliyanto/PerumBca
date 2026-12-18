@@ -88,13 +88,14 @@ function validNominal(n) {
   return n;
 }
 
-/** Bendahara mencatat pembayaran tunai → langsung diposting. */
-async function bayarTunai({ rumahId, nominal, tanggal, catatan, alokasiManual, userId }) {
+/** Bendahara mencatat pembayaran (tunai, atau transfer yang sudah dicek masuk rekening) → langsung diposting. */
+async function bayarTunai({ rumahId, nominal, tanggal, catatan, alokasiManual, userId, metode = 'TUNAI' }) {
   nominal = validNominal(nominal);
+  if (!['TUNAI', 'TRANSFER'].includes(metode)) throw new AppError('Cara bayar tidak valid.');
   return prisma.$transaction(async (tx) => {
     const nomor = await nextNomor(tx, 'KWT');
     const p = await tx.pembayaran.create({
-      data: { nomor, rumahId, metode: 'TUNAI', nominal, tanggal: tanggal || new Date(), catatan, dibuatOlehId: userId },
+      data: { nomor, rumahId, metode, nominal, tanggal: tanggal || new Date(), catatan, dibuatOlehId: userId },
     });
     const r = await posting(tx, p.id, { alokasiManual, userId });
     return { pembayaran: p, ...r };

@@ -14,6 +14,16 @@ let nomor = null;
 let wantOn = false;
 let retryTimer = null;
 
+// Pesan terkirim disimpan sebentar: bila HP penerima gagal mendekripsi, ia minta kirim ulang lewat
+// getMessage. Tanpa ini pesan tertahan di "Waiting for this message" (Menunggu pesan ini).
+const TERKIRIM = new Map();
+const MAKS_SIMPAN = 500;
+function simpanTerkirim(m) {
+  if (!m?.key?.id || !m.message) return;
+  TERKIRIM.set(m.key.id, m.message);
+  if (TERKIRIM.size > MAKS_SIMPAN) TERKIRIM.delete(TERKIRIM.keys().next().value);
+}
+
 const punyaSesi = () => fs.existsSync(path.join(AUTH, 'creds.json'));
 
 async function start() {
@@ -22,14 +32,18 @@ async function start() {
   let baileys;
   try { baileys = require('baileys'); } catch { info = 'Paket baileys tidak terpasang'; return; }
   const makeWASocket = baileys.default || baileys.makeWASocket;
-  const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
+  const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = baileys;
   fs.mkdirSync(AUTH, { recursive: true });
   const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH);
   let version;
   try { ({ version } = await fetchLatestBaileysVersion()); } catch { /* pakai default */ }
   const silent = { level: 'silent', child() { return this; }, trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {} };
   state = 'CONNECTING'; info = 'Menyambung…';
-  const s = makeWASocket({ auth, version, logger: silent, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, browser: ['Iuran Perumahan', 'Chrome', '1.0'] });
+  const keys = makeCacheableSignalKeyStore ? makeCacheableSignalKeyStore(auth.keys, silent) : auth.keys;
+  const s = makeWASocket({
+    auth: { creds: auth.creds, keys }, version, logger: silent,
+    getMessage: async (key) => TERKIRIM.get(key.id), printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, browser: ['Iuran Perumahan', 'Chrome', '1.0'],
+  });
   sock = s;
   s.ev.on('creds.update', saveCreds);
   s.ev.on('connection.update', (u) => {
@@ -65,12 +79,14 @@ async function logout() {
   state = 'OFF'; lastQr = null; nomor = null; info = 'Belum terhubung';
 }
 
-async function send(no, text) {
+/** Kirim teks, atau foto (gambar = Buffer PNG/JPG) dengan teks sebagai keterangan. */
+async function send(no, text, gambar = null) {
   if (!sock || state !== 'OPEN') throw new Error('WhatsApp belum terhubung');
   const jid = `${no}@s.whatsapp.net`;
   const [r] = await sock.onWhatsApp(jid);
   if (!r?.exists) throw new Error('Nomor tidak terdaftar di WhatsApp');
-  await sock.sendMessage(r.jid, { text });
+  const m = await sock.sendMessage(r.jid, gambar ? { image: gambar, caption: text } : { text });
+  simpanTerkirim(m);
 }
 
 module.exports = { start, logout, send, punyaSesi, status: () => ({ state, connected: state === 'OPEN', info, qr: lastQr, nomor }) };

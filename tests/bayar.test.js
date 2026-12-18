@@ -42,3 +42,41 @@ test("komponenWajib: penghuni bisa dikecualikan dari iuran tertentu", () => {
   assert.deepEqual(iuran.komponenWajib({ kondisi: "AKTIF", komponenWajib: ["KAS"] }, k).map((x) => x.kode), ["KAS"]);
   assert.deepEqual(iuran.komponenWajib({ kondisi: "KOSONG", komponenWajib: [] }, k), []);
 });
+
+test('cara bayar: default tunai, bisa transfer (langsung diposting), selain itu ditolak', async () => {
+  const t = await cepat.bayarPilihan(D.a2.id, [{ periode: '2026-10', kode: null }], { userId: D.bendahara.id });
+  assert.equal(t.pembayaran.metode, 'TUNAI');
+  const s0 = await saldo();
+  const x = await cepat.bayarPilihan(D.a2.id, [{ periode: '2026-11', kode: null }], { userId: D.bendahara.id, metode: 'TRANSFER' });
+  assert.equal(x.pembayaran.metode, 'TRANSFER');
+  assert.equal((await prisma.pembayaran.findUnique({ where: { id: x.pembayaran.id } })).status, 'DIPOSTING');
+  const s1 = await saldo();
+  assert.ok(Object.keys(s1).reduce((a, k) => a + s1[k] - s0[k], 0) === x.pembayaran.nominal, 'masuk buku kas');
+  await assert.rejects(cepat.bayarPilihan(D.a2.id, [{ periode: '2026-09', kode: null }], { userId: D.bendahara.id, metode: 'QRIS' }), /Cara bayar/);
+});
+
+test('kirim WA dari detail rumah: pesan teks tagihan & kuitansi (dengan link)', async () => {
+  const wa = require('../src/modules/wa/service');
+  const iuran = require('../src/modules/iuran/service');
+  const b1 = await prisma.rumah.create({ data: { blokId: D.a1.blokId, nomor: '91', kode: 'A91' } });
+  await assert.rejects(wa.kirimTagihan(b1.id), /nomor WhatsApp/);
+  await prisma.penghunian.create({ data: { rumahId: b1.id, nama: 'Pak Uji', noWa: '081234567891', mulai: new Date('2026-01-01') } });
+  await assert.rejects(wa.kirimTagihan(b1.id), /tidak punya tunggakan/);
+  await iuran.generateTagihan('2026-08');
+  const t = await wa.kirimTagihan(b1.id);
+  assert.equal(t.jenis, 'TAGIHAN');
+  assert.equal(t.pesan.lampiran, null);
+  assert.match(t.pesan.isi, /Agustus 2026\* — Rp50\.000/); assert.match(t.pesan.isi, /\/r\//);
+  await iuran.generateTagihan('2026-07');
+  const jul = await prisma.tagihan.findFirst({ where: { rumahId: b1.id, periode: '2026-07' } });
+  const satu = await wa.kirimTagihan(b1.id, jul.id);
+  assert.match(satu.pesan.isi, /Juli 2026\* — Rp50\.000/); assert.doesNotMatch(satu.pesan.isi, /Agustus/);
+  await cepat.bayarPilihan(b1.id, [{ periode: '2026-07', kode: null }], { userId: D.bendahara.id });
+  await assert.rejects(wa.kirimTagihan(b1.id, jul.id), /sudah lunas/);
+  const bp = await cepat.bayarPilihan(b1.id, [{ periode: '2026-08', kode: null }], { userId: D.bendahara.id, metode: 'TRANSFER' });
+  const k = await wa.kirimKuitansi(bp.pembayaran.id);
+  assert.equal(k.jenis, 'KUITANSI');
+  assert.match(k.pesan.isi, /LUNAS\* s\.d\. Agustus 2026/);
+  assert.match(k.pesan.isi, new RegExp(`/kuitansi/${bp.pembayaran.id}\\n`));
+  await prisma.waPesan.deleteMany({ where: { rumahId: b1.id } });
+});

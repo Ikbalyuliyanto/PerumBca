@@ -425,6 +425,7 @@ model WaPesan {
   nextRetryAt DateTime  @default(now())
   rumahId     Int?
   refKey      String?   @unique // cegah pesan ganda
+  lampiran    String? // path gambar PNG (dikirim sebagai foto, isi = keterangan)
   createdAt   DateTime  @default(now())
   sentAt      DateTime?
 

@@ -197,3 +197,15 @@ summary::-webkit-details-marker { display: none; }
 .dialog-tombol .btn { flex: 1; }
 @keyframes dialog-masuk { from { opacity: 0; transform: translateY(.5rem) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .dialog-app[open] { animation: none; } }
+/* Resume bulanan kas: tabel per bulan berdampingan (2 kolom) */
+.resume-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.25rem; align-items: start; }
+.resume-bulan { margin: 0; }
+.resume-bulan td { border: 1px solid #bbb; }
+.resume-bulan .resume-head td { background: #dbe7f5; font-weight: 700; }
+.resume-bulan .doc-total td { font-weight: 700; }
+.resume-bulan .doc-bagian td { padding-top: .2rem; }
+.resume-bulan .resume-sela td { border-left: 0; border-right: 0; height: .6rem; padding: 0; }
+.resume-bulan .resume-akhir td { font-weight: 700; background: #f1f3f5; }
+.resume-tgl { color: #777; font-size: .78em; white-space: nowrap; }
+.resume-ket { margin: 1rem 0 0; color: #666; font-size: .78em; }
+@media print { .resume-grid { grid-template-columns: 1fr 1fr; } .resume-bulan { break-inside: avoid; } .resume-bulan .resume-head td, .resume-bulan .resume-akhir td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

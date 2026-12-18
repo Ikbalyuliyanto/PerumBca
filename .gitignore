@@ -8,3 +8,7 @@ wa-auth/
 *.log
 data/import/
 storage/
+
+# APK Android: hasil build & kunci tanda tangan (jangan di-commit)
+android/build/
+android/keystore/

@@ -176,3 +176,36 @@ test('pengeluaran tambahan: hanya setelah disetujui, terhubung ke induk, tetap p
   const t2 = await pg.ajukanTambahan(t1.id, { alasan: 'lagi', rincian: [{ nama: 'Pasir', nominal: 20000 }], userId: user.id });
   assert.equal(t2.indukId, induk.id); assert.equal(t2.kategori, 'Tambahan: Pembangunan jalan');
 });
+
+test('resume bulanan: saldo akhir = total buku kas, saldo akhir bulan = saldo awal bulan berikutnya', async () => {
+  const { periodeNow, addPeriode } = require('../src/lib/util');
+  const resume = require('../src/modules/laporan/resume');
+  const sampai = addPeriode(periodeNow(), 1);
+  const bulan = await resume.data('2025-01', sampai);
+  const total = (await ledger.saldoDana()).reduce((a, d) => a + d.saldo, 0);
+  assert.equal(bulan.at(-1).saldoAkhir, total);
+  for (let i = 1; i < bulan.length; i++) assert.equal(bulan[i].saldoAwal, bulan[i - 1].saldoAkhir);
+  for (const b of bulan) {
+    assert.equal(b.jumlah, b.saldoAwal + b.pemasukan.reduce((a, x) => a + x.nominal, 0));
+    assert.equal(b.saldoAkhir, b.jumlah - b.totalKeluar);
+  }
+  assert.ok(bulan.some((b) => b.pemasukan.length), 'ada pemasukan tercatat');
+});
+
+test('pengeluaran: saldo dana kurang bisa ditalangi dana lain (tercatat pindah dana)', async () => {
+  const s0 = await saldo();
+  await ledger.entriManual({ danaId: D.dana.pemb.id, arah: 'MASUK', nominal: 1000000, keterangan: 'modal uji talangan', userId: D.bendahara.id });
+  const nominal = s0.SAMPAH + 250000; // sampah pasti kurang 250rb
+  const p = await pengeluaran.buat({ danaId: D.dana.sampah.id, kategori: 'Kebersihan', nominal, alasan: 'Gaji petugas', ajukan: true, userId: D.bendahara.id });
+  await pengeluaran.putuskan(p.id, { userId: D.ketua.id, setuju: true });
+  const f = await prisma.fileUpload.create({ data: { path: 't.jpg', namaAsli: 't.jpg', mime: 'image/jpeg', ukuran: 1, sha256: 't' } });
+  await assert.rejects(pengeluaran.bayar(p.id, { userId: D.bendahara.id, buktiFileId: f.id }), /talangi|tidak cukup/i);
+  await assert.rejects(pengeluaran.bayar(p.id, { userId: D.bendahara.id, buktiFileId: f.id, talanganDanaId: D.dana.sampah.id }), /berbeda/);
+  await pengeluaran.bayar(p.id, { userId: D.bendahara.id, buktiFileId: f.id, talanganDanaId: D.dana.pemb.id });
+  const s1 = await saldo();
+  assert.equal(s1.SAMPAH, 0);
+  assert.equal(s1.PEMBANGUNAN, s0.PEMBANGUNAN + 1000000 - 250000);
+  assert.equal((await prisma.pengeluaran.findUnique({ where: { id: p.id } })).status, 'PAID');
+  const pindah = await prisma.ledgerEntry.findMany({ where: { sumberTipe: 'PINDAH', keterangan: { contains: p.nomor } } });
+  assert.equal(pindah.length, 2); assert.ok(pindah.every((e) => e.nominal === 250000));
+});

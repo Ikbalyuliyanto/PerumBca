@@ -19,7 +19,7 @@ async function pastikanTagihan(rumahId, periodeList) {
  * Bayar item terpilih. picks = [{ periode, kode }] ; kode null = semua jenis bulan itu.
  * Mengembalikan pembayaran, atau null bila semuanya sudah lunas.
  */
-async function bayarPilihan(rumahId, picks, { userId, tanggal, catatan } = {}) {
+async function bayarPilihan(rumahId, picks, { userId, tanggal, catatan, metode } = {}) {
   if (!picks.length) throw new AppError('Pilih minimal satu iuran.');
   await pastikanTagihan(rumahId, picks.map((x) => x.periode));
   const tagihan = await prisma.tagihan.findMany({
@@ -36,7 +36,7 @@ async function bayarPilihan(rumahId, picks, { userId, tanggal, catatan } = {}) {
   }
   if (!alokasi.length) return null;
   const nominal = alokasi.reduce((s, a) => s + a.nominal, 0);
-  return bayar.bayarTunai({ rumahId, nominal, alokasiManual: alokasi, userId, tanggal, catatan });
+  return bayar.bayarTunai({ rumahId, nominal, alokasiManual: alokasi, userId, tanggal, catatan, metode });
 }
 
 /** Ringkasan satu bulan untuk semua rumah: status per jenis iuran. */
