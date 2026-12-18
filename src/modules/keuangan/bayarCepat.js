@@ -63,7 +63,7 @@ async function ringkasanBulan(periode) {
       else { per[j.kode] = 'BEBAS'; sisaPer[j.kode] = 0; }
     }
     const sisa = t ? t.total - t.terbayar : wajib.reduce((s, w) => s + w.nominal, 0);
-    out.push({ id: r.id, kode: r.kode, nama: r.penghunian[0]?.nama || '', kondisi: status.kondisi, per, sisaPer, sisa, bebas: wajib.length === 0 && !t });
+    out.push({ id: r.id, kode: r.kode, nama: r.penghunian[0]?.nama || '', noWa: r.penghunian[0]?.noWa || null, kondisi: status.kondisi, per, sisaPer, sisa, bebas: wajib.length === 0 && !t });
   }
   return { jenis, rumah: out };
 }

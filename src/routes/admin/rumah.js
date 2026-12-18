@@ -86,7 +86,7 @@ r.post(['/rumah/:id/kirim-tagihan', '/rumah/:id/kirim-tagihan/:tid', '/rumah/:id
     req.flash('success', `${nama} sedang dikirim ke WhatsApp penghuni.`);
   } else req.flash('warning', `${nama} masuk antrean, tapi WhatsApp aplikasi belum terhubung. Hubungkan di menu WhatsApp, nanti terkirim otomatis.`);
   const balik = req.get('referer') || '';
-  res.redirect(balik.includes('/admin/tagihan') ? balik : `/admin/rumah/${rumahId}`);
+  res.redirect((balik.includes('/admin/tagihan') || balik.includes('/admin/bayar')) ? balik : `/admin/rumah/${rumahId}`);
 });
 
 r.post('/rumah/:id/penghuni', requirePerm('rumah.kelola'), async (req, res) => {

@@ -27,6 +27,7 @@
   </form>
 </div>
 
+<form method="post" id="form-wa" action="#" class="d-none" data-confirm="Kirim pesan tagihan ke WhatsApp penghuni?"><%- include('../partials/csrf') %></form>
 <form method="post" action="/admin/bayar/semua" data-confirm="Lunaskan semua iuran <%= u.periodeLabel(periode) %> untuk rumah yang dicentang?">
   <%- include('../partials/csrf') %>
   <input type="hidden" name="periode" value="<%= periode %>">
@@ -45,7 +46,8 @@
                 <td class="fw-bold"><%= r.kode %></td>
                 <td class="text-truncate" style="max-width:10rem"><%= r.nama || '—' %></td>
                 <td class="text-center"><%- u.ikonIuran(st) %></td>
-                <td class="text-end">
+                <td class="text-end text-nowrap">
+                  <% if (bisa && can('wa.kelola')) { if (r.noWa) { %><button type="submit" form="form-wa" formaction="/admin/rumah/<%= r.id %>/kirim-tagihan" class="btn btn-outline-success btn-sm btn-ikon" title="Kirim tagihan ke WA <%= r.noWa %>" aria-label="Kirim tagihan WA <%= r.kode %>"><i class="ti ti-brand-whatsapp"></i></button> <% } else { %><span class="btn btn-outline-secondary btn-sm btn-ikon disabled opacity-50" title="Belum ada nomor WA"><i class="ti ti-brand-whatsapp"></i></span> <% } } %>
                   <% if (bisa) { %><button type="button" class="btn btn-primary btn-sm btn-ikon" title="Bayar" aria-label="Bayar <%= r.kode %>" data-detail="<%= JSON.stringify(detail) %>" data-action="/admin/bayar/<%= r.id %>"><i class="ti ti-cash"></i></button>
                   <% } else { %><button type="button" class="btn btn-white btn-sm btn-ikon" title="Detail" aria-label="Detail <%= r.kode %>" data-detail="<%= JSON.stringify(detail) %>" data-action="/admin/bayar/<%= r.id %>"><i class="ti ti-search"></i></button><% } %>
                 </td>
