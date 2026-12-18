@@ -135,15 +135,16 @@ async function kirimKeWarga({ target, blokId, rumahId, isi }) {
 /** Kirim pesan teks tagihan + link rincian ke WA penghuni: semua tunggakan, atau satu bulan (tagihanId). */
 const GARIS = '━━━━━━━━━━━━━━━━';
 const tglLabel = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
-const kepala = async (judul, rumah, nama) => {
-  const perum = (await settings.get('nama_perumahan')) || 'Perumahan';
-  return `*${judul}*\n_${perum}_\n${GARIS}\n🏠 Rumah : *${rumah.kode}*\n👤 Nama  : ${nama}\n${GARIS}`;
+const sapa = (n) => String(n).replace(/^(bapak|ibu|pak|bu|bpk|ibu)\.?\s+/i, '');
+const namaPerum = async () => ((await settings.get('nama_perumahan')) || 'Perumahan').replace(/^Perumahan\s+/i, '').toUpperCase();
+/** Rincian: satu bulan → daftar komponen; banyak bulan → per bulan + komponennya. */
+const rincianBulan = (bulan) => {
+  const it = (m, ind) => m.items.map((i) => `${ind}• ${i.nama}: ${rupiah(i.nominal)}`);
+  if (bulan.length === 1) return it(bulan[0], '');
+  return bulan.flatMap((m) => [`📆 *${periodeLabel(m.periode)}* — ${rupiah(m.jumlah)}`, ...(m.items.length > 1 ? it(m, '    ') : [])]);
 };
-/** Baris per bulan, dengan rincian komponen bila lebih dari satu. */
-const rincianBulan = (bulan) => bulan.map((m) => {
-  const head = `📅 *${periodeLabel(m.periode)}* — ${rupiah(m.jumlah)}`;
-  return m.items.length > 1 ? head + '\n' + m.items.map((i) => `     ▫️ ${i.nama}: ${rupiah(i.nominal)}`).join('\n') : head;
-});
+const periodeRentang = (bulan) => bulan.length === 1 ? periodeLabel(bulan[0].periode)
+  : `${periodeLabel(bulan[0].periode)} – ${periodeLabel(bulan[bulan.length - 1].periode)} (${bulan.length} bulan)`;
 
 async function pesanTagihan(rumahId, tagihanId = null) {
   const { AppError } = require('../../lib/util');
@@ -161,7 +162,16 @@ async function pesanTagihan(rumahId, tagihanId = null) {
   const bulan = list.slice(0, 24).map((t) => ({ periode: t.periode, jumlah: t.total - t.terbayar,
     items: items.filter((i) => i.tagihanId === t.id && i.nominal > i.terbayar).map((i) => ({ nama: i.nama, nominal: i.nominal - i.terbayar })) }));
   const lain = list.length > 24 ? `\n…dan ${list.length - 24} bulan lainnya` : '';
-  const isi = `${await kepala('TAGIHAN IURAN', rumah, vars.nama)}\n\nAssalamualaikum, berikut iuran yang *belum dibayar*:\n\n${rincianBulan(bulan).join('\n')}${lain}\n${GARIS}\n💰 *TOTAL : ${rupiah(total)}*\n${GARIS}\n\n🔗 Rincian & cara bayar:\n${vars.link}\n\n_Mohon abaikan bila sudah membayar._\nTerima kasih 🙏`;
+  const jt = Number(await settings.get('jatuh_tempo_hari')) || 10;
+  const akhir = bulan[bulan.length - 1].periode;
+  const jatuh = tglLabel(new Date(`${akhir}-${String(jt).padStart(2, '0')}T00:00:00+07:00`));
+  const sebagian = list.some((t) => t.terbayar > 0);
+  const isi = [`🏡 *TAGIHAN IURAN – ${await namaPerum()}*`, '', `Yth. Bapak/Ibu ${sapa(vars.nama)},`, '',
+    `🏠 Blok/Rumah: ${rumah.kode}`, `📆 Periode: ${periodeRentang(bulan)}`, '',
+    ...rincianBulan(bulan), ...(lain ? [lain.trim()] : []), GARIS,
+    `💰 *Total: ${rupiah(total)}*`, `📅 Jatuh Tempo: ${jatuh}`, `🟠 Status: ${sebagian ? 'Dibayar Sebagian' : 'Belum Dibayar'}`, '',
+    '💳 *Rincian & cara bayar:*', vars.link, '', 'Mohon abaikan bila sudah membayar. Terima kasih atas kerja samanya. 🙏', '',
+    '_Pesan otomatis dari sistem perumahan._'].join('\n');
   return { ph, rumah, isi };
 }
 
@@ -181,9 +191,14 @@ async function pesanKuitansi(pembayaranId) {
   const bulan = [...per.values()].sort((x, y) => x.periode.localeCompare(y.periode));
   const tg = await tunggakanRumah(p.rumahId);
   const akhir = await prisma.tagihan.findFirst({ where: { rumahId: p.rumahId, status: 'LUNAS' }, orderBy: { periode: 'desc' } });
-  const status = tg.total <= 0 ? `✅ Iuran *LUNAS*${akhir ? ' s.d. ' + periodeLabel(akhir.periode) : ''}` : `⚠️ Sisa tunggakan: *${rupiah(tg.total)}*`;
+  const status = tg.total <= 0 ? `🟢 Status: *LUNAS*${akhir ? ' s.d. ' + periodeLabel(akhir.periode) : ''}` : `🟠 Sisa tunggakan: *${rupiah(tg.total)}*`;
   const metode = p.metode === 'TUNAI' ? 'Tunai' : p.metode === 'TRANSFER' ? 'Transfer' : p.metode;
-  const isi = `${await kepala('KUITANSI PEMBAYARAN', rumah, vars.nama)}\n🧾 No.     : ${p.nomor}\n🗓️ Tanggal : ${tglLabel(p.tanggal)}\n💳 Cara    : ${metode}\n\nAssalamualaikum, pembayaran berikut *sudah kami terima*:\n\n${rincianBulan(bulan).join('\n') || '-'}\n${GARIS}\n💰 *DIBAYAR : ${rupiah(p.nominal)}*\n${GARIS}\n${status}\n\n🔗 Lihat / cetak kuitansi:\n${vars.link}/kuitansi/${p.id}\n\nTerima kasih 🙏`;
+  const isi = [`🧾 *KUITANSI PEMBAYARAN – ${await namaPerum()}*`, '', `Yth. Bapak/Ibu ${sapa(vars.nama)},`, 'Pembayaran iuran Anda *sudah kami terima*. Terima kasih. 🙏', '',
+    `🏠 Blok/Rumah: ${rumah.kode}`, `🔖 No. Kuitansi: ${p.nomor}`, `📅 Tanggal: ${tglLabel(p.tanggal)}`, `💳 Cara Bayar: ${metode}`,
+    ...(bulan.length ? [`📆 Periode: ${periodeRentang(bulan)}`, '', ...rincianBulan(bulan)] : []), GARIS,
+    `💰 *Dibayar: ${rupiah(p.nominal)}*`, status, '',
+    '📄 *Lihat / cetak kuitansi:*', `${vars.link}/kuitansi/${p.id}`, '',
+    '_Pesan otomatis dari sistem perumahan._'].join('\n');
   return { p, ph, isi };
 }
 
